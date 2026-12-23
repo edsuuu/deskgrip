@@ -1,4 +1,4 @@
-# Handpilot: arquitetura
+# deskgrip: arquitetura
 
 Lê junto com `docs/objetivo.md`. "Medido" quer dizer executado em 23/12/2026 no macOS 27.2.1 ARM64, Rust 1.97.1, com protótipo descartável (seção "Protótipo"). "Lido" quer dizer conferido no código-fonte da versão presa, no cache do Cargo. O que não foi medido está escrito como aposta, com a saída se der errado (seção "Apostas").
 
@@ -8,7 +8,7 @@ Lê junto com `docs/objetivo.md`. "Medido" quer dizer executado em 23/12/2026 no
 cliente MCP (qualquer um)
    │  stdio, ou HTTP em 127.0.0.1 com chave
    ▼
-handpilot serve
+deskgrip serve
    ├─ mcp.rs         rmcp: ciclo antigo e novo, tools/list, tools/call
    ├─ dispatch.rs    fila única, na ordem de chegada: parada, só leitura, bloqueio, ação, tela nova, registro
    ├─ tools/         uma função por ferramenta; só fala com domain/ e com a trait Desktop
@@ -53,7 +53,7 @@ Nenhuma chamada ao sistema demora sem conferir a parada. `type` sai em pedaços 
 
 ## Módulos
 
-Um workspace com dois pacotes: `handpilot` (raiz) e `fixture/` (a janela de teste, que não é distribuída).
+Um workspace com dois pacotes: `deskgrip` (raiz) e `fixture/` (a janela de teste, que não é distribuída).
 
 ```
 Cargo.toml  Cargo.lock  rust-toolchain.toml
@@ -61,7 +61,7 @@ src/
   main.rs            argumentos: serve (padrão) | doctor | stop | resume | key | --version
   lib.rs
   error.rs           Error { code, message } e os códigos
-  state.rs           pasta de estado por sistema, HANDPILOT_HOME
+  state.rs           pasta de estado por sistema, DESKGRIP_HOME
   stop.rs            parada de emergência: marca em memória e arquivo STOP
   log.rs             registro JSONL com redação e rotação
   mcp.rs             ServerHandler da rmcp, instruções do servidor
@@ -99,8 +99,8 @@ src/
 fixture/             janela de teste em eframe, com AccessKit
 tests/
   common/mod.rs      sobe o servidor e a janela de teste, lê eventos, encerra pelo PID
-  fake_*.rs          suíte sem janela, binário real com HANDPILOT_PLATFORM=fake
-  real_*.rs          suíte com janela, #[ignore]; roda com HANDPILOT_E2E=1
+  fake_*.rs          suíte sem janela, binário real com DESKGRIP_PLATFORM=fake
+  real_*.rs          suíte com janela, #[ignore]; roda com DESKGRIP_E2E=1
 qa/                  roteiro e gravação da evidência
 site/                página estática
 .github/workflows/   ci.yml nasce na tarefa 1 e é completado na 7; pages.yml na 8
@@ -198,7 +198,7 @@ A trait não tem `drag` nem sinal de parada: quem divide o trabalho e confere a 
 No Wayland a captura do portal vem com escala 1,0 e não há janela do cursor.
 
 - `View::fit` usa só `capture_scale`. `ui_scale` aparece em `status` e não entra em conta nenhuma: a 150% no Windows, usar 1,5 calcularia pixels que a captura não tem.
-- A conversão entre unidade do desktop e ponto do egui mora num lugar só, `domain/view.rs`, e é a mesma nos três sistemas: `desktop = egui × pixels_per_point ÷ capture_scale`. `overlay.rs` e `fixture/` (que depende da biblioteca `handpilot` sem o recurso `overlay`) usam essas funções e não fazem conta própria.
+- A conversão entre unidade do desktop e ponto do egui mora num lugar só, `domain/view.rs`, e é a mesma nos três sistemas: `desktop = egui × pixels_per_point ÷ capture_scale`. `overlay.rs` e `fixture/` (que depende da biblioteca `deskgrip` sem o recurso `overlay`) usam essas funções e não fazem conta própria.
 - `monitors.rs` no X11 divide o que o RandR devolve pela escala da `xa11y`, lida do jeito que ela lê.
 - `pointer` no Windows exige o processo em Per-Monitor-V2 antes da primeira chamada, para `GetCursorPos` responder em pixel físico.
 
@@ -269,13 +269,13 @@ Entrada longa: `type` corta o texto em pedaços de até 20 caracteres sem partir
 
 Os esquemas e os limites de `tree` tomam como referência o servidor MCP da própria `xa11y` (`xa11y-0.17.0/src/mcp/tools.rs`, MIT): ele já resolveu nomes de argumento e cortes da árvore para os mesmos modelos.
 
-`overlay.rs` expõe `available()` e `click_through()`. `click_through()` devolve `true` só no sistema em que o `real_overlay` já provou o clique passante: é uma constante por sistema, que nasce `false` nos três, e `HANDPILOT_OVERLAY_TRUST=1` força `true` para o próprio teste. Com `false`, `dispatch.rs` manda `Hide` antes do clique ou do arrasto e `Show` depois. `Ctx::check_stop()` devolve `stopped` se a parada estiver ativa; é o que as ferramentas chamam entre pedaços, passos e voltas.
+`overlay.rs` expõe `available()` e `click_through()`. `click_through()` devolve `true` só no sistema em que o `real_overlay` já provou o clique passante: é uma constante por sistema, que nasce `false` nos três, e `DESKGRIP_OVERLAY_TRUST=1` força `true` para o próprio teste. Com `false`, `dispatch.rs` manda `Hide` antes do clique ou do arrasto e `Show` depois. `Ctx::check_stop()` devolve `stopped` se a parada estiver ativa; é o que as ferramentas chamam entre pedaços, passos e voltas.
 
 ### Linha de comando e ambiente
 
-`handpilot [serve] [--http 127.0.0.1:PORTA] [--read-only] [--no-overlay] [--stop-key COMBO] [--max-edge N] [--settle-ms N] [--cursor-ms N] [--log-text]`, e `doctor`, `stop`, `resume`, `key`, `--version`. Argumentos lidos à mão, sem biblioteca. Sem arquivo de configuração: o cliente MCP já guarda a linha de comando.
+`deskgrip [serve] [--http 127.0.0.1:PORTA] [--read-only] [--no-overlay] [--stop-key COMBO] [--max-edge N] [--settle-ms N] [--cursor-ms N] [--log-text]`, e `doctor`, `stop`, `resume`, `key`, `--version`. Argumentos lidos à mão, sem biblioteca. Sem arquivo de configuração: o cliente MCP já guarda a linha de comando.
 
-Ambiente: `HANDPILOT_HOME` (pasta de estado), `HANDPILOT_KEY` (chave do HTTP), `HANDPILOT_PLATFORM=fake` (desktop simulado), `HANDPILOT_OVERLAY_TRUST=1` (só para o teste do clique passante). `HANDPILOT_FAKE` liga cenários do simulado, separados por vírgula:
+Ambiente: `DESKGRIP_HOME` (pasta de estado), `DESKGRIP_KEY` (chave do HTTP), `DESKGRIP_PLATFORM=fake` (desktop simulado), `DESKGRIP_OVERLAY_TRUST=1` (só para o teste do clique passante). `DESKGRIP_FAKE` liga cenários do simulado, separados por vírgula:
 
 | Cenário | O que simula |
 |---|---|
@@ -285,7 +285,7 @@ Ambiente: `HANDPILOT_HOME` (pasta de estado), `HANDPILOT_KEY` (chave do HTTP), `
 | `drift` | O ponteiro lido fica 10 pontos longe do último enviado, como se a pessoa tivesse mexido o mouse |
 | `uslayout` | `type_text` devolve `unsupported` para o que não é ASCII, como o Wayland com layout US |
 
-Pasta de estado: `~/Library/Application Support/handpilot` no macOS, `%LOCALAPPDATA%\handpilot` no Windows, `$XDG_STATE_HOME/handpilot` (ou `~/.local/state/handpilot`) no Linux. Criada com permissão 0700 no Unix. Guarda `actions.jsonl`, `STOP` e `http.key`.
+Pasta de estado: `~/Library/Application Support/deskgrip` no macOS, `%LOCALAPPDATA%\deskgrip` no Windows, `$XDG_STATE_HOME/deskgrip` (ou `~/.local/state/deskgrip`) no Linux. Criada com permissão 0700 no Unix. Guarda `actions.jsonl`, `STOP` e `http.key`.
 
 ## Linhas de execução
 
@@ -319,7 +319,7 @@ Cada linha: o que foi escolhido, o que ficou de fora e por quê.
 | O cursor nas capturas | Aparece, de propósito | Esconder a janela a cada captura | O modelo precisa ver onde está o ponteiro. Só `cursor: false` esconde, e aí a janela some pelo tempo da captura |
 | Biblioteca de janela | `eframe` 0.38.1, só com `wgpu` | `glow` junto, com opção `--renderer`; `winit` + `softbuffer`; código nativo por sistema | É o padrão do programa e serve também à janela de teste. `softbuffer` não tem transparência. Um renderizador só: os dois juntos são duas pilhas gráficas no executável e mais uma combinação para testar por sistema, por uma janela de 32 × 32. `wgpu` porque o executor do Windows no GitHub não tem OpenGL moderno. A tarefa 1 mede a compilação nos três alvos; `glow` e `--renderer` só voltam com a falha registrada em `docs/decisoes.md` |
 | Recurso `overlay` | Recurso do Cargo, ligado por padrão | Sempre compilado | `--no-default-features` gera o servidor sem janela, para máquina sem tela, e deixa as tarefas paralelas compilarem em um minuto em vez de dez |
-| Parada de emergência | Arquivo `STOP` na pasta de estado mais marca em memória. A tecla e `handpilot stop` param; só `handpilot resume` retoma | Só tecla; tecla que para e retoma | O arquivo para todos os servidores abertos e funciona onde não há tecla global (Wayland). A tecla só para: quem aperta duas vezes no susto continua parado. Não há ferramenta que retome e, parado, o servidor não digita. Um agente com terminal consegue rodar `handpilot resume`; contra isso não há barreira, e o README diz |
+| Parada de emergência | Arquivo `STOP` na pasta de estado mais marca em memória. A tecla e `deskgrip stop` param; só `deskgrip resume` retoma | Só tecla; tecla que para e retoma | O arquivo para todos os servidores abertos e funciona onde não há tecla global (Wayland). A tecla só para: quem aperta duas vezes no susto continua parado. Não há ferramenta que retome e, parado, o servidor não digita. Um agente com terminal consegue rodar `deskgrip resume`; contra isso não há barreira, e o README diz |
 | HTTP | Streamable HTTP da `rmcp` sobre `axum`, sem sessão, resposta JSON | `tiny_http` e protocolo próprio | Mesmo motivo do protocolo. Medido: `Host` de fora já volta 403; `Origin` de fora passava por padrão, então a validação é ligada por nós. Vários clientes dividem a vista: daí o `view` obrigatório |
 | Registro | JSONL com redação por ferramenta, aplicada também a cada item de `batch`; no resultado, só `ok` ou o código e tamanhos | SQLite; registrar o texto digitado; registrar a mensagem do erro | Uma linha por chamada, lida com qualquer ferramenta. Senha digitada não pode parar em arquivo, nem por dentro de um lote, nem pela mensagem de erro da biblioteca, que traz o caractere que falhou. `--log-text` é escolha de quem instala |
 | Pacotes | Um pacote e a janela de teste | Workspace com núcleo, bordas e servidor separados | Uma pasta por camada já dá a separação; três pacotes não têm segundo consumidor |
@@ -348,9 +348,9 @@ O que cada sistema permite. `status` responde esta tabela para a sessão em que 
 | Janelas | sim | sim | sim | Sway; nos outros, `unsupported` |
 | Área de transferência | sim | sim | sim | sim, onde o compositor tem `data-control` |
 | Cursor na tela | sim | sim | sim; sem compositor, marcador quadrado | não: o cursor vai só na imagem |
-| Tecla de emergência | sim | sim | sim | não: `handpilot stop` num atalho do compositor |
+| Tecla de emergência | sim | sim | sim | não: `deskgrip stop` num atalho do compositor |
 | Não passa | Tela bloqueada; pedido de senha (`SecurityAgent`, `loginwindow`), detectado | Tela bloqueada; UAC; janela elevada | Tela bloqueada; agente do polkit com janela própria, detectado. O agente embutido no GNOME Shell não é detectado | Tela bloqueada. Pedido de senha não é detectado |
-| Prova na v1 | CI, `macos-26`, se `handpilot doctor` sair com 0 no executor. Senão, não testado até o dono liberar a Gravação de Tela neste Mac | CI, `windows-latest`, a 100% de escala. Outra escala: não testada | CI, `ubuntu-24.04` com Xvfb e layout US | Declarado. Um job com Sway sem tela tenta `tree` e `element`; se não fechar, o README diz "não testado" |
+| Prova na v1 | CI, `macos-26`, se `deskgrip doctor` sair com 0 no executor. Senão, não testado até o dono liberar a Gravação de Tela neste Mac | CI, `windows-latest`, a 100% de escala. Outra escala: não testada | CI, `ubuntu-24.04` com Xvfb e layout US | Declarado. Um job com Sway sem tela tenta `tree` e `element`; se não fechar, o README diz "não testado" |
 
 No macOS 26 em diante a leitura de janelas pela acessibilidade também exige Gravação de Tela (medido: `App::list()` recusou com essa explicação). Por isso `doctor` trata as duas como necessárias.
 
@@ -363,7 +363,7 @@ O que este plano supõe sem ter medido, quem confere primeiro e o que acontece s
 | Aposta | Quem confere | Saída se der errado |
 |---|---|---|
 | O código real de Windows e de Linux funciona. Aqui ele só passa por `cargo check`; nunca foi executado | O CI, que nasce na tarefa 1. A tarefa 9 lê cada execução e corrige por sistema, em até 3 rodadas | O que não fechar fica "não testado" no README, com o motivo |
-| O `handpilot` herda, no `macos-26`, as permissões que a imagem do GitHub dá ao `bash` e ao agente do executor. A própria `xa11y` não roda os testes Rust de integração do macOS no CI e concede a permissão por script aos binários de teste | `handpilot doctor` é o primeiro passo do job | A suíte real do macOS aparece como pulada, nunca verde, e o macOS fica "não testado" no CI. A prova passa a depender de o dono liberar a Gravação de Tela neste Mac. Não se escreve no banco do TCC, nem no executor: é a mesma regra do produto |
+| O `deskgrip` herda, no `macos-26`, as permissões que a imagem do GitHub dá ao `bash` e ao agente do executor. A própria `xa11y` não roda os testes Rust de integração do macOS no CI e concede a permissão por script aos binários de teste | `deskgrip doctor` é o primeiro passo do job | A suíte real do macOS aparece como pulada, nunca verde, e o macOS fica "não testado" no CI. A prova passa a depender de o dono liberar a Gravação de Tela neste Mac. Não se escreve no banco do TCC, nem no executor: é a mesma regra do produto |
 | No X11, remapear um keycode livre e devolver o mapa escreve o que o layout não tem, sem atrapalhar a foto do mapa que a `xa11y` guarda | Tarefa 3 escreve; o job do Ubuntu, com layout US, digita `olá, mundo ✓ 日本` e depois um atalho | O X11 passa a declarar a mesma limitação do Wayland, e o critério 9 fica "parcial no X11" no README e em `docs/validacao.md`. Nunca afrouxado em silêncio |
 | A janela do cursor é transparente, não recebe foco e deixa o clique passar | Tarefa 6; `real_overlay` em cada sistema | Sem transparência: marcador quadrado. Sem clique passante: a janela continua sumindo durante o clique, ou não abre naquele sistema |
 | `wgpu` sozinho compila para os três alvos e abre janela nos executores sem placa de vídeo (WARP no Windows, lavapipe no Ubuntu) | Tarefa 1 mede a compilação; o CI mede a janela | `glow` volta só para o sistema que falhar, com a falha em `docs/decisoes.md` |
@@ -377,9 +377,9 @@ O que este plano supõe sem ter medido, quem confere primeiro e o que acontece s
 - **Texto da tela é dado, não ordem.** Dito nas instruções do servidor e nas quatro ferramentas que devolvem conteúdo. É aviso ao modelo, não barreira: quem liga um agente a este servidor entrega o computador a ele. O README diz isso na primeira tela.
 - **Sem trava inventada.** Nenhuma lista de aplicativos, nenhum filtro de texto, nenhuma confirmação. `--read-only` existe para quem instala e fica desligado.
 - **Trava do sistema nunca é contornada.** Sem API privada, sem `tccutil`, sem escrever no banco do TCC (nem no executor do CI), sem ajudante com privilégio, sem injetar em processo elevado. O erro diz o que a pessoa precisa fazer.
-- **Parada de emergência.** Conferida antes de cada ação, entre passos do lote, dentro de `wait`, a cada passo do movimento do ponteiro e do arrasto, entre pedaços de texto e a cada volta de `key` com `repeat`. Ao parar: `release_all`, e tudo menos `status` responde `stopped`. A tecla só para; apertar de novo não retoma. O servidor não tem como retomar sozinho. Um agente que também tem terminal consegue rodar `handpilot resume`: a parada é da pessoa, não uma cerca contra o agente, e o README diz isso.
+- **Parada de emergência.** Conferida antes de cada ação, entre passos do lote, dentro de `wait`, a cada passo do movimento do ponteiro e do arrasto, entre pedaços de texto e a cada volta de `key` com `repeat`. Ao parar: `release_all`, e tudo menos `status` responde `stopped`. A tecla só para; apertar de novo não retoma. O servidor não tem como retomar sozinho. Um agente que também tem terminal consegue rodar `deskgrip resume`: a parada é da pessoa, não uma cerca contra o agente, e o README diz isso.
 - **Registro.** `actions.jsonl`, 0600. Uma função só redige os argumentos por ferramenta, e o `batch` a aplica a cada item de `actions[].args`: `type.text`, `element.value` e `clipboard.text` viram `{"chars": N}`. O campo do resultado leva só `ok` ou o código do erro, mais tamanhos (caracteres do texto devolvido, nós da árvore, dimensões da imagem). Nunca o texto devolvido por `tree`, `wait` ou `clipboard`, nem a mensagem da biblioteca: lido, o erro da `xa11y` para caractere sem tecla traz o caractere e a posição. Imagem nunca é gravada. `--log-text` grava os textos dos argumentos, por escolha de quem instala. Rotação em 10 MB para `actions.jsonl.1`.
-- **HTTP.** Só endereço de loopback: outro é erro na partida. Chave de 32 bytes aleatórios em `http.key` (0600), ou `HANDPILOT_KEY`; comparação em tempo constante; `handpilot key` mostra a chave a pedido. `Host` fora de `127.0.0.1`/`localhost`: 403. Qualquer `Origin` que não seja de loopback: 403, para página aberta no navegador não alcançar o servidor. Sem CORS. Corpo limitado pelo padrão da `rmcp`. Chamada com pixel sem `view`, ou com vista vencida: `invalid_argument`, sem agir.
+- **HTTP.** Só endereço de loopback: outro é erro na partida. Chave de 32 bytes aleatórios em `http.key` (0600), ou `DESKGRIP_KEY`; comparação em tempo constante; `deskgrip key` mostra a chave a pedido. `Host` fora de `127.0.0.1`/`localhost`: 403. Qualquer `Origin` que não seja de loopback: 403, para página aberta no navegador não alcançar o servidor. Sem CORS. Corpo limitado pelo padrão da `rmcp`. Chamada com pixel sem `view`, ou com vista vencida: `invalid_argument`, sem agir.
 - **stdio.** Nada além de JSON-RPC na saída padrão; diagnóstico vai para o erro padrão.
 - **Capturas** não tocam o disco no macOS, no Windows e no X11: vão só na resposta. A exceção é o Wayland: o portal `Screenshot` grava um PNG na pasta de imagens da pessoa e devolve o caminho; a `xa11y` lê o arquivo e tenta apagar, ignorando o erro (lido em `xa11y-linux/src/screenshot.rs`). Se a remoção falhar, a imagem da tela inteira fica lá. O README diz isso na linha do Wayland.
 - **Dependências** pelos registros oficiais, versão exata, `Cargo.lock` versionado.
@@ -392,7 +392,7 @@ O que este plano supõe sem ter medido, quem confere primeiro e o que acontece s
 | Tela bloqueada | Ações e capturas respondem `locked`. `status` continua respondendo |
 | Parada de emergência no meio de um arrasto | A parada é conferida a cada passo do movimento: em até 200 ms o botão e as modificadoras são soltos e a chamada volta `stopped` |
 | Parada no meio de um texto longo | O texto para no fim do pedaço em curso (até 20 caracteres). A resposta `stopped` diz quantos caracteres saíram |
-| Tecla de emergência apertada duas vezes | Continua parado. Só `handpilot resume` retoma |
+| Tecla de emergência apertada duas vezes | Continua parado. Só `deskgrip resume` retoma |
 | Caractere que o layout não tem | X11: sai por keycode remapeado, e o mapa volta ao que era, também se a chamada falhar no meio. Wayland: `unsupported` com a posição do caractere, nada é digitado, e a mensagem sugere `element` com `set_value` |
 | Pixel de uma vista antiga, ou sem `view` no HTTP | `invalid_argument` com o número da vista atual e o pedido de nova `screen`. Nada é clicado |
 | Pedido de senha do sistema na frente | `blocked_by_system`, onde é detectado. Nada é enviado |
@@ -406,7 +406,7 @@ O que este plano supõe sem ter medido, quem confere primeiro e o que acontece s
 | Árvore enorme | Corta em `max_nodes` e diz quantos ficaram de fora |
 | Texto com quebra de linha em `type` | Vira a tecla Enter; documentado |
 | Janela do cursor não sobe (sem tela, Wayland, sem GPU) | O servidor segue sem ela; o cursor vai na imagem; `status` mostra `indisponível` com o motivo |
-| Tecla de emergência já usada por outro programa | Aviso no erro padrão e em `status`; `handpilot stop` continua valendo |
+| Tecla de emergência já usada por outro programa | Aviso no erro padrão e em `status`; `deskgrip stop` continua valendo |
 | Cliente fecha a conexão | Entrada padrão fechada: solta tudo, fecha a janela do cursor, sai com 0 |
 | Dois servidores abertos | Os dois funcionam; o arquivo `STOP` para os dois |
 | Disco cheio no registro | A ação segue; o erro do registro vai para o erro padrão uma vez |
@@ -414,7 +414,7 @@ O que este plano supõe sem ter medido, quem confere primeiro e o que acontece s
 
 ## Janela de teste (`fixture/`)
 
-Janela "Handpilot Fixture", 640 × 480 pontos, sempre na posição 40,40, tema claro padrão do `egui`, com `wgpu`. Escreve um evento por linha na saída padrão, com descarga imediata: é a verdade independente contra a qual os testes conferem. Ao abrir e a cada mudança de layout imprime `fixture: rect <nome> X Y L A` na unidade do desktop, convertida pelas funções de `domain/view.rs`, para o teste achar os alvos sem depender da árvore nem de outra ferramenta.
+Janela "deskgrip Fixture", 640 × 480 pontos, sempre na posição 40,40, tema claro padrão do `egui`, com `wgpu`. Escreve um evento por linha na saída padrão, com descarga imediata: é a verdade independente contra a qual os testes conferem. Ao abrir e a cada mudança de layout imprime `fixture: rect <nome> X Y L A` na unidade do desktop, convertida pelas funções de `domain/view.rs`, para o teste achar os alvos sem depender da árvore nem de outra ferramenta.
 
 | Elemento | Comportamento | Evento |
 |---|---|---|

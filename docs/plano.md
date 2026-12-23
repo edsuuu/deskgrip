@@ -1,6 +1,6 @@
-# Handpilot v1: plano de implementação
+# deskgrip v1: plano de implementação
 
-> **Para quem executa:** tarefa por tarefa, com teste primeiro (`superpowers:subagent-driven-development` ou `superpowers:executing-plans`). Antes de começar, leia `../programa/pedidos/handpilot.md`, `docs/objetivo.md` e `docs/arquitetura.md`. Os nomes, assinaturas e valores da seção "Contrato" da arquitetura valem como contrato. O pedido do dono vale mais que este plano.
+> **Para quem executa:** tarefa por tarefa, com teste primeiro (`superpowers:subagent-driven-development` ou `superpowers:executing-plans`). Antes de começar, leia `../programa/pedidos/deskgrip.md`, `docs/objetivo.md` e `docs/arquitetura.md`. Os nomes, assinaturas e valores da seção "Contrato" da arquitetura valem como contrato. O pedido do dono vale mais que este plano.
 
 **Objetivo:** um servidor MCP em Rust, um executável por sistema, que deixa qualquer IA ver e operar o computador no macOS, no Windows e no Linux, sem trava inventada, com tela nova em toda ação, lote, cursor próprio, tecla de emergência e registro local.
 
@@ -28,8 +28,8 @@ Resultado esperado: os 26 critérios de `docs/objetivo.md` com evidência em `do
 
 Medido em 23/12/2026: Acessibilidade liberada, **Gravação de Tela negada**, e a tela pode estar bloqueada. Sem Gravação de Tela não há captura e, no macOS 26 em diante, nem leitura de janelas pela acessibilidade. Não se contorna.
 
-- **Prova local, sempre exigida:** testes de unidade, suíte `fake_*` (o binário de verdade, com cliente MCP de verdade, contra o desktop simulado), `cargo check` para os três alvos, `handpilot doctor` mostrando o que falta.
-- **Prova real:** suíte `real_*`, contra a janela de teste. Roda neste Mac só se `handpilot doctor` sair com 0; senão, roda no CI depois que o repositório for publicado. Enquanto não rodar, o relato da tarefa e o `docs/validacao.md` dizem **não testado**. Um teste `real_*` sem permissão falha com o motivo; nunca passa em silêncio.
+- **Prova local, sempre exigida:** testes de unidade, suíte `fake_*` (o binário de verdade, com cliente MCP de verdade, contra o desktop simulado), `cargo check` para os três alvos, `deskgrip doctor` mostrando o que falta.
+- **Prova real:** suíte `real_*`, contra a janela de teste. Roda neste Mac só se `deskgrip doctor` sair com 0; senão, roda no CI depois que o repositório for publicado. Enquanto não rodar, o relato da tarefa e o `docs/validacao.md` dizem **não testado**. Um teste `real_*` sem permissão falha com o motivo; nunca passa em silêncio.
 - **O código de Windows e de Linux nunca roda aqui**, só passa por `cargo check`. A primeira execução dele é no CI, e deve falhar em algum ponto. Por isso o `ci.yml` nasce na tarefa 1 e a tarefa 9 tem rodadas de correção. As apostas estão na seção "Apostas" da arquitetura.
 
 ## Regras para todas as tarefas
@@ -52,9 +52,9 @@ Muitos times dividem este Mac. Nos comandos abaixo, `vez` abrevia `python3 "$PRO
 - Compilação, `cargo test`, `clippy`: `CARGO_BUILD_JOBS=2 vez pesado 3 <comando>`.
 - Tudo que abre janela ou captura (janela de teste, janela do cursor, suíte `real_*`): `vez tela 1 <comando>`. Só a janela do produto ou a de teste; nunca a tela do dono.
 - `vez` não serve para servidor. HTTP só em `127.0.0.1`, portas 4320 a 4329, encerrado pelo PID.
-- Temporários só em pasta nova de `mktemp -d /private/tmp/handpilot-XXXXXX`. `rm -r` só com o caminho escrito por extenso, de pasta criada na própria tarefa.
+- Temporários só em pasta nova de `mktemp -d /private/tmp/deskgrip-XXXXXX`. `rm -r` só com o caminho escrito por extenso, de pasta criada na própria tarefa.
 - Sem `sudo`, sem instalar programa no sistema, sem mudar ajuste do macOS, sem contornar permissão. O que depender disso vai para "Pendências do dono".
-- As suítes `real_*` movem o mouse e digitam. Só rodam com `HANDPILOT_E2E=1`, dentro de `vez tela 1`, e só mexem na janela de teste.
+- As suítes `real_*` movem o mouse e digitam. Só rodam com `DESKGRIP_E2E=1`, dentro de `vez tela 1`, e só mexem na janela de teste.
 
 ### Git
 
@@ -68,11 +68,11 @@ Muitos times dividem este Mac. Nos comandos abaixo, `vez` abrevia `python3 "$PRO
 
 | Nome neste plano | Comando |
 |---|---|
-| estilo | `cargo fmt --all --check` e `cargo clippy -p handpilot --no-default-features --all-targets -- -D warnings` |
-| simulado | `cargo test -p handpilot --no-default-features` (unidade e `fake_*`; não abre janela) |
-| alvos | `cargo check -p handpilot --no-default-features --tests --target x86_64-pc-windows-msvc` e o mesmo com `x86_64-unknown-linux-gnu` |
+| estilo | `cargo fmt --all --check` e `cargo clippy -p deskgrip --no-default-features --all-targets -- -D warnings` |
+| simulado | `cargo test -p deskgrip --no-default-features` (unidade e `fake_*`; não abre janela) |
+| alvos | `cargo check -p deskgrip --no-default-features --tests --target x86_64-pc-windows-msvc` e o mesmo com `x86_64-unknown-linux-gnu` |
 | completo | `cargo build --workspace --release` e `cargo clippy --workspace --all-targets -- -D warnings` (com `overlay` e a janela de teste) |
-| real | `HANDPILOT_E2E=1 cargo test -p handpilot --test <arquivo> -- --ignored --test-threads=1` |
+| real | `DESKGRIP_E2E=1 cargo test -p deskgrip --test <arquivo> -- --ignored --test-threads=1` |
 | real sozinho | o `real`, com `--skip integrado` no fim: só os testes que não dependem de outra tarefa paralela |
 
 Todos com `CARGO_BUILD_JOBS=2 vez pesado 3` na frente; `real` também com `vez tela 1`.
@@ -102,7 +102,7 @@ Cada um tem teste na tarefa dona.
 17. **A janela do cursor na lista de janelas.** Não aparece em `windows list`. Tarefa 5 filtra pelo PID; tarefa 6 confere.
 18. **A janela do cursor debaixo do ponteiro.** Em movimento ela desliza atrás e pode ficar sob o ponteiro. O que protege o clique é o clique passante, provado por sistema; sem a prova, a janela some durante o clique. Tarefa 1 (o `Hide` e o `Show` no `dispatch.rs`) e tarefa 6 (a prova).
 19. **Parada no meio de uma entrada longa.** 5.000 caracteres em `type`, um `drag` de 2 s e `key` com `repeat` 100, no simulado com `slow`: a parada chega no meio, a chamada volta `stopped` em até 200 ms e a janela simulada recebeu só uma parte. Tarefa 3.
-20. **Tecla apertada duas vezes.** Dois disparos seguidos da parada continuam `stopped`; só `handpilot resume` retoma. Tarefa 1 (pelo comando) e tarefa 6 (pela tecla).
+20. **Tecla apertada duas vezes.** Dois disparos seguidos da parada continuam `stopped`; só `deskgrip resume` retoma. Tarefa 1 (pelo comando) e tarefa 6 (pela tecla).
 21. **Texto dentro de lote e de erro no registro.** `batch` com `type`, `element set_value` e `clipboard set`, um erro de digitação e um `tree` com campo preenchido: nenhum dos textos aparece em `actions.jsonl`. Tarefa 1 (redação dos argumentos e forma do resultado) e tarefa 7 (de ponta a ponta, com as ferramentas prontas).
 22. **Vista vencida.** No stdio, `click` com `view` antigo volta `invalid_argument` e não clica. No HTTP, dois clientes: A pede `screen`, B pede `screen` com `region`, A clica com a vista dele e é recusado; clique sem `view` também. Tarefa 1 (stdio) e tarefa 5 (HTTP).
 23. **Ordem.** 100 cliques enviados sem esperar a resposta chegam à janela simulada na ordem (tarefa 1). 50 pares de `click` e `type` também (tarefa 3).
@@ -116,7 +116,7 @@ Cada um tem teste na tarefa dona.
 
 **Papel:** dev-back. **Modelo:** opus. **Effort:** xhigh. **Depende de:** nada.
 
-**Resultado:** um cliente MCP de verdade abre `handpilot`, lista as 15 ferramentas, chama `screen`, clica num pixel da imagem e recebe a imagem nova na mesma resposta, com o cursor desenhado. No desktop simulado isso passa aqui; contra a janela de teste, o mesmo teste existe e roda onde houver permissão. Todo o contrato compila; o que é de tarefa posterior devolve `not_implemented`. O `ci.yml` já existe, para a primeira publicação trazer resposta.
+**Resultado:** um cliente MCP de verdade abre `deskgrip`, lista as 15 ferramentas, chama `screen`, clica num pixel da imagem e recebe a imagem nova na mesma resposta, com o cursor desenhado. No desktop simulado isso passa aqui; contra a janela de teste, o mesmo teste existe e roda onde houver permissão. Todo o contrato compila; o que é de tarefa posterior devolve `not_implemented`. O `ci.yml` já existe, para a primeira publicação trazer resposta.
 
 **Arquivos (criar):**
 - `Cargo.toml` (workspace, todas as dependências, recurso `overlay` padrão), `Cargo.lock`, `rust-toolchain.toml`, `.gitignore` (`target/`, `.worktrees/`, `site/media/tmp/`)
@@ -132,32 +132,32 @@ Cada um tem teste na tarefa dona.
 
 **Produz (o que as outras tarefas usam):**
 - Tudo da seção "Contrato" de `docs/arquitetura.md`, com os nomes exatos: tipos, trait `Desktop` (com `button_down` e `button_up`, sem `drag`), `Monitor` com `capture_scale` e `ui_scale`, `Session::blocker`, `View`, as duas funções de conversão do egui, códigos de erro, tabela das 15 ferramentas com esquema JSON e descrição (com `view` nas que levam pixel e a frase de "texto é dado" nas quatro que devolvem conteúdo), linha de comando e ambiente.
-- `mcp.rs`: `ServerHandler` da `rmcp` com `list_tools`, `call_tool`, nome `handpilot` e versão do pacote em `with_server_info`, instruções do servidor. `call_tool` põe o pedido na fila na primeira linha, antes de qualquer `await`. Tokio em `current_thread`.
+- `mcp.rs`: `ServerHandler` da `rmcp` com `list_tools`, `call_tool`, nome `deskgrip` e versão do pacote em `with_server_info`, instruções do servidor. `call_tool` põe o pedido na fila na primeira linha, antes de qualquer `await`. Tokio em `current_thread`.
 - `dispatch.rs`: `Dispatcher { desktop: Box<dyn Desktop>, view: View, view_id: u64, stop, log, options }`, dono de uma thread do sistema que lê a fila `mpsc`. Sem `Mutex` e sem `spawn_blocking`. Ordem: argumentos (inclusive `view`; obrigatório com `options.require_view`), parada, só leitura, bloqueio, pedido de senha (`Session::blocker`), ferramenta, parada, espera `settle_ms`, captura da vista, cursor na posição de `Desktop::pointer`, codificação, registro. `batch` (até 50 passos, sem aninhar, para no primeiro erro, uma imagem no fim, `view` do lote). `Ctx::check_stop()`. `Ctx::point(args)`: `x`/`y` pela vista, ou `target` por `Desktop::locate` (zero: `not_found`; mais de um: `ambiguous`; sem retângulo: `unsupported`; fora da vista: `not_found`). Com `overlay::click_through()` falso, `Hide` antes do clique e `Show` depois.
-- `stop.rs`: `is_set`, `trigger`, `resume`; marca em memória mais arquivo `STOP`. `handpilot stop` e `handpilot resume`. `trigger` com a parada já ativa não muda nada.
+- `stop.rs`: `is_set`, `trigger`, `resume`; marca em memória mais arquivo `STOP`. `deskgrip stop` e `deskgrip resume`. `trigger` com a parada já ativa não muda nada.
 - `log.rs`: JSONL com hora em RFC 3339 UTC, 0600, rotação em 10 MB, uma escrita por linha. Uma função `redact(tool, args)` para `type.text`, `element.value` e `clipboard.text`, que o `batch` aplica a cada item de `actions[].args`. O resultado entra por um tipo que só tem código e tamanhos, então não há como gravar texto devolvido nem mensagem de erro.
 - `domain/view.rs` e `domain/cursor.rs` completos e testados (o polígono da arquitetura; desenho com contorno branco).
 - `domain/frame.rs` com redução e JPEG; `tools/screen.rs` com `screen` do monitor principal e `max_edge`; `tools/input.rs` com `click` por `x`/`y`. O resto desses arquivos fica para as tarefas 2 e 3.
 - `RealDesktop`: `session` (sistema, sessão, as duas permissões do macOS com o caminho), `monitors` (só o principal, com as duas escalas), `capture`, `move_pointer` e `click` pela `xa11y`. `pointer` por código próprio em `real/input.rs`, porque a `xa11y` 0.17.0 não lê a posição: posição do `CGEvent` no macOS, `GetCursorPos` no Windows (com o processo em Per-Monitor-V2), `QueryPointer` no X11 (dividido pela escala), e a última posição enviada no Wayland. Tradução do erro da `xa11y` para os códigos em `real/mod.rs`.
-- `FakeDesktop` completo: 1280 × 800, a janela simulada com os mesmos elementos e nomes da janela de teste, lista de eventos recebidos com a hora, relógio para o rótulo atrasado, e os cenários de `HANDPILOT_FAKE` da arquitetura (`locked`, `noperm`, `prompt`, `scale2`, `win150`, `two_monitors`, `slow`, `drift`, `uslayout`).
-- `handpilot doctor`: mesma informação de `status`, em texto; sai com 0 só com ver e agir liberados.
+- `FakeDesktop` completo: 1280 × 800, a janela simulada com os mesmos elementos e nomes da janela de teste, lista de eventos recebidos com a hora, relógio para o rótulo atrasado, e os cenários de `DESKGRIP_FAKE` da arquitetura (`locked`, `noperm`, `prompt`, `scale2`, `win150`, `two_monitors`, `slow`, `drift`, `uslayout`).
+- `deskgrip doctor`: mesma informação de `status`, em texto; sai com 0 só com ver e agir liberados.
 - `fixture/`: a janela completa da seção "Janela de teste" da arquitetura, só com `wgpu`. Ao abrir e a cada mudança de layout imprime `fixture: rect <nome> X Y L A` na unidade do desktop, pelas funções de `domain/view.rs`.
-- `tests/common/`: sobe `handpilot` como processo filho e fala com ele pelo cliente da `rmcp`; sobe a janela de teste e lê os eventos dela; encerra os dois pelo PID no `Drop`; pasta de estado em temporário próprio (`HANDPILOT_HOME`).
-- `.github/workflows/ci.yml`: job `check` (estilo e simulado, sem `overlay`). Job `doctor-macos`, que roda `handpilot doctor` no `macos-26` e publica a saída e o código. Matriz `real` em `macos-26`, `windows-latest` e `ubuntu-24.04`, que compila e roda `cargo test -p handpilot --test 'real_*' -- --ignored --test-threads=1`, de modo que cada suíte nova entra sozinha. A célula do macOS só roda se o `doctor-macos` saiu com 0; senão aparece como pulada, nunca verde. No Ubuntu: Xvfb, `dbus-run-session`, barramento AT-SPI, gerenciador de janelas, layout US e `mesa-vulkan-drivers`. Cache do Cargo e cancelamento da execução anterior. Nenhum passo escreve no banco do TCC.
+- `tests/common/`: sobe `deskgrip` como processo filho e fala com ele pelo cliente da `rmcp`; sobe a janela de teste e lê os eventos dela; encerra os dois pelo PID no `Drop`; pasta de estado em temporário próprio (`DESKGRIP_HOME`).
+- `.github/workflows/ci.yml`: job `check` (estilo e simulado, sem `overlay`). Job `doctor-macos`, que roda `deskgrip doctor` no `macos-26` e publica a saída e o código. Matriz `real` em `macos-26`, `windows-latest` e `ubuntu-24.04`, que compila e roda `cargo test -p deskgrip --test 'real_*' -- --ignored --test-threads=1`, de modo que cada suíte nova entra sozinha. A célula do macOS só roda se o `doctor-macos` saiu com 0; senão aparece como pulada, nunca verde. No Ubuntu: Xvfb, `dbus-run-session`, barramento AT-SPI, gerenciador de janelas, layout US e `mesa-vulkan-drivers`. Cache do Cargo e cancelamento da execução anterior. Nenhum passo escreve no banco do TCC.
 
-**Conferir de saída, porque são apostas da arquitetura:** `eframe` só com `wgpu` compila para os três alvos (se falhar em algum, registrar a saída em `docs/decisoes.md` e trazer o `glow` de volta só para ele); o recurso `overlay` desligado tira `eframe` e `global-hotkey` da árvore (`cargo tree -p handpilot --no-default-features`); a versão de `unicode-segmentation` no registro.
+**Conferir de saída, porque são apostas da arquitetura:** `eframe` só com `wgpu` compila para os três alvos (se falhar em algum, registrar a saída em `docs/decisoes.md` e trazer o `glow` de volta só para ele); o recurso `overlay` desligado tira `eframe` e `global-hotkey` da árvore (`cargo tree -p deskgrip --no-default-features`); a versão de `unicode-segmentation` no registro.
 
 **Prova:**
 ```
-CARGO_BUILD_JOBS=2 vez pesado 3 cargo test -p handpilot --no-default-features
-CARGO_BUILD_JOBS=2 vez pesado 3 cargo check -p handpilot --no-default-features --tests --target x86_64-pc-windows-msvc
-CARGO_BUILD_JOBS=2 vez pesado 3 cargo check -p handpilot --no-default-features --tests --target x86_64-unknown-linux-gnu
+CARGO_BUILD_JOBS=2 vez pesado 3 cargo test -p deskgrip --no-default-features
+CARGO_BUILD_JOBS=2 vez pesado 3 cargo check -p deskgrip --no-default-features --tests --target x86_64-pc-windows-msvc
+CARGO_BUILD_JOBS=2 vez pesado 3 cargo check -p deskgrip --no-default-features --tests --target x86_64-unknown-linux-gnu
 CARGO_BUILD_JOBS=2 vez pesado 3 cargo build --workspace --release
 CARGO_BUILD_JOBS=2 vez pesado 3 cargo check --workspace --target x86_64-pc-windows-msvc
 CARGO_BUILD_JOBS=2 vez pesado 3 cargo check --workspace --target x86_64-unknown-linux-gnu
-./target/release/handpilot doctor; echo "saída $?"
+./target/release/deskgrip doctor; echo "saída $?"
 ruby -ryaml -e 'YAML.load_file(ARGV[0])' .github/workflows/ci.yml
-vez tela 1 env HANDPILOT_E2E=1 cargo test -p handpilot --test real_thread -- --ignored --test-threads=1
+vez tela 1 env DESKGRIP_E2E=1 cargo test -p deskgrip --test real_thread -- --ignored --test-threads=1
 ```
 Esperado: os seis primeiros verdes. `fake_thread` cobre os dois ciclos do protocolo, as 15 ferramentas na lista, `screen` com `vista N`, `click` com imagem na resposta, `batch` de cinco cliques com uma imagem, e os cenários 1 a 6 e 20 a 25 na parte que cabe a esta tarefa: vista vencida recusada, 100 cliques em ordem, parada pelo arquivo e dois disparos seguidos, lote com texto sem texto no registro, `prompt` e `drift`. Teste de unidade em `log.rs`: uma mensagem de erro com um texto conhecido não aparece na linha gravada. `doctor` neste Mac sai com 1 e mostra o caminho da Gravação de Tela. `real_thread` passa se houver permissão; sem ela, falha com `permission_denied` e a tarefa relata como não testado. O `ci.yml` é validado como YAML, não executado.
 
@@ -233,13 +233,13 @@ Esperado: os seis primeiros verdes. `fake_thread` cobre os dois ciclos do protoc
 - `clipboard.rs`: texto, pela `arboard`.
 - `session.rs`: tipo de sessão; permissões com o caminho exato de cada sistema (os nomes dos painéis do macOS 27 são "Controle do Dispositivo e Acesso a Dados" e "Gravação do Áudio do Sistema e da Tela"; conferir); tela bloqueada nos três sistemas; `uinput` e portal no Wayland; a tabela de `Capability` igual à seção "Plataformas" da arquitetura, inclusive `type` parcial e ponteiro não lido no Wayland; sem tela (cenário 16).
 - `Session::blocker`: no macOS, o dono da janela mais à frente (`SecurityAgent`, `loginwindow`), por `CGWindowListCopyWindowInfo`; no X11, a classe da janela ativa contra os agentes do polkit que têm janela própria. Chamada barata, porque roda antes de cada ação. Onde não dá para ver, `status` e a tabela dizem. Não há teste real disso; o simulado cobre a ordem (cenário 25).
-- `http.rs`: `--http`, só loopback, chave em `http.key` (0600) ou `HANDPILOT_KEY`, `handpilot key`, comparação em tempo constante, `Host` e `Origin` validados, resposta JSON sem sessão, e `options.require_view` ligado. Cenário 15.
+- `http.rs`: `--http`, só loopback, chave em `http.key` (0600) ou `DESKGRIP_KEY`, `deskgrip key`, comparação em tempo constante, `Host` e `Origin` validados, resposta JSON sem sessão, e `options.require_view` ligado. Cenário 15.
 
 **Prova:** `simulado` e `alvos`, mais:
 ```
-HANDPILOT_PLATFORM=fake HANDPILOT_HOME=<temporário> ./target/debug/handpilot serve --http 127.0.0.1:4321 &
+DESKGRIP_PLATFORM=fake DESKGRIP_HOME=<temporário> ./target/debug/deskgrip serve --http 127.0.0.1:4321 &
 curl ... sem chave -> 401; chave errada -> 401; com chave -> 200; Host de fora -> 403; Origin de fora -> 403
-./target/debug/handpilot serve --http 0.0.0.0:4321; echo "saída $?"   # esperado: erro e 1
+./target/debug/deskgrip serve --http 0.0.0.0:4321; echo "saída $?"   # esperado: erro e 1
 ```
 `fake_http` cobre o cenário 22 com dois clientes: A pede `screen`, B pede `screen` com `region`, o clique de A com a vista dele volta `invalid_argument`, o clique sem `view` também, e a janela simulada não recebe evento nenhum. O servidor é encerrado pelo PID. `real sozinho` com `real_desktop` (mover, redimensionar, minimizar e fechar a janela de teste; abrir e encerrar por `apps`; ida e volta da área de transferência). Sem permissão: não testado.
 
@@ -255,20 +255,20 @@ curl ... sem chave -> 401; chave errada -> 401; com chave -> 200; Host de fora -
 
 **Entrega:**
 - Laço do `eframe` na thread principal, com o servidor no Tokio. Janela de 32 × 32 pontos, sem borda, transparente, sempre no topo, que não recebe foco e deixa o clique passar (`MousePassthrough`), fora da barra de tarefas e do Dock. A posição sai da unidade do desktop pelas funções de `domain/view.rs`; nenhuma conta de escala própria.
-- O canto da janela fica 1 ponto abaixo e à direita do ponteiro, mas isso não é garantia (cenário 18). `click_through()` é uma constante por sistema que nasce `false` nos três: com ela falsa, o `dispatch.rs` esconde a janela durante o clique e o arrasto. `HANDPILOT_OVERLAY_TRUST=1` força `true` para o `real_overlay` provar que o clique atravessa com a janela sob o ponteiro. A constante só vira `true` num sistema depois dessa prova (aqui, se houver permissão; no CI, pela tarefa 9).
+- O canto da janela fica 1 ponto abaixo e à direita do ponteiro, mas isso não é garantia (cenário 18). `click_through()` é uma constante por sistema que nasce `false` nos três: com ela falsa, o `dispatch.rs` esconde a janela durante o clique e o arrasto. `DESKGRIP_OVERLAY_TRUST=1` força `true` para o `real_overlay` provar que o clique atravessa com a janela sob o ponteiro. A constante só vira `true` num sistema depois dessa prova (aqui, se houver permissão; no CI, pela tarefa 9).
 - Desenha o polígono de `domain/cursor.rs`. Deslize entre posições em `cursor_ms`, sem redesenhar quando parado. `Hide`/`Show` para `cursor: false` e para o clique.
 - Onde a transparência não existir (X11 sem compositor, ou falha medida no Windows): marcador quadrado magenta de 12 pontos com borda branca, escolhido sozinho. Registrar em `docs/decisoes.md` o que foi visto em cada sistema.
 - `global-hotkey` registrado na thread principal. A tecla chama só `stop::trigger`: apertar de novo continua parado, e nada no `overlay.rs` chama `stop::resume`. `--stop-key` muda o atalho; atalho ocupado vira aviso em `status`.
 - Sem tela, no Wayland ou com `--no-overlay`: `available()` devolve `false` com o motivo, o servidor segue e o cursor vai na imagem.
-- `HANDPILOT_OVERLAY_SHOT=<arquivo>`: grava o primeiro quadro da própria janela (captura do `eframe`, que não depende de Gravação de Tela) e sai. Serve ao teste e à evidência.
+- `DESKGRIP_OVERLAY_SHOT=<arquivo>`: grava o primeiro quadro da própria janela (captura do `eframe`, que não depende de Gravação de Tela) e sai. Serve ao teste e à evidência.
 
 **Prova:**
 ```
-CARGO_BUILD_JOBS=2 vez pesado 3 cargo test -p handpilot overlay
-CARGO_BUILD_JOBS=2 vez pesado 3 cargo check -p handpilot --target x86_64-pc-windows-msvc
-CARGO_BUILD_JOBS=2 vez pesado 3 cargo check -p handpilot --target x86_64-unknown-linux-gnu
-vez tela 1 env HANDPILOT_PLATFORM=fake HANDPILOT_OVERLAY_SHOT=docs/evidencias/design/cursor-mac.png ./target/debug/handpilot serve
-vez tela 1 env HANDPILOT_E2E=1 cargo test -p handpilot --test real_overlay -- --ignored --test-threads=1
+CARGO_BUILD_JOBS=2 vez pesado 3 cargo test -p deskgrip overlay
+CARGO_BUILD_JOBS=2 vez pesado 3 cargo check -p deskgrip --target x86_64-pc-windows-msvc
+CARGO_BUILD_JOBS=2 vez pesado 3 cargo check -p deskgrip --target x86_64-unknown-linux-gnu
+vez tela 1 env DESKGRIP_PLATFORM=fake DESKGRIP_OVERLAY_SHOT=docs/evidencias/design/cursor-mac.png ./target/debug/deskgrip serve
+vez tela 1 env DESKGRIP_E2E=1 cargo test -p deskgrip --test real_overlay -- --ignored --test-threads=1
 ```
 Esperado: unidade verde (interpolação do deslize, posição da janela a 100%, 150% e 2x, leitura do atalho, dois disparos da tecla continuam parados). O quadro gravado mostra a seta magenta com contorno branco sobre fundo transparente; olhar a imagem. `real_overlay` (pixels magenta na captura do monitor, clique que atravessa com a janela sob o ponteiro, foco que não muda, tecla que para e não retoma) depende de permissão: sem ela, não testado. Com a tela bloqueada, o quadro também fica como não testado.
 
@@ -286,19 +286,19 @@ Esperado: unidade verde (interpolação do deslize, posição da janela a 100%, 
 - Integração em sequência (`t2` a `t6`), com `simulado` depois de cada uma; conferência dos commits em arquivo congelado.
 - `tests/fake_all.rs`: chama as 15 ferramentas e falha se alguma responder `not_implemented`; confere os critérios 3, 7, 15, 16, 17, 18, 19 e 20 de ponta a ponta no simulado. O cenário 21 inteiro: `batch` com `type`, `element set_value` e `clipboard set`, um erro de digitação com `uslayout` e um `tree` com o campo `Nome` preenchido, e nenhum dos textos aparece em `actions.jsonl`.
 - A suíte `real` inteira, agora sem `--skip integrado`, se `doctor` sair com 0.
-- `examples/run.rs`: cliente pequeno com a `rmcp`. Abre `handpilot`, executa as chamadas de `examples/tarefa.json` e grava numa pasta as imagens numeradas e `sessao.json` (chamada, argumentos, texto da resposta, duração). É o que o README manda rodar, o que alimenta a página e o que a tarefa 9 usa para gravar.
-- `README.md`: o que é, o aviso de que o agente recebe o computador, instalar, registrar (Claude Code e bloco `mcpServers`), experimentar sem permissão (`HANDPILOT_PLATFORM=fake`), permissões por sistema, as 15 ferramentas, tecla de emergência e registro, HTTP, a tabela "Plataformas" e limites conhecidos. `README.en.md` curto. O README diz, sem esconder: que a `xa11y` já traz um servidor MCP (`xa11y mcp`) e o que este projeto tem a mais; que um agente com terminal consegue rodar `handpilot resume`; que no Wayland `type` só escreve o que o layout tem e que o portal grava a captura na pasta de imagens antes de ela ser apagada; que a escala diferente de 100% no Windows não foi testada. Na tabela, nenhuma linha diz "provada" antes de um job verde: até lá, "não testado".
+- `examples/run.rs`: cliente pequeno com a `rmcp`. Abre `deskgrip`, executa as chamadas de `examples/tarefa.json` e grava numa pasta as imagens numeradas e `sessao.json` (chamada, argumentos, texto da resposta, duração). É o que o README manda rodar, o que alimenta a página e o que a tarefa 9 usa para gravar.
+- `README.md`: o que é, o aviso de que o agente recebe o computador, instalar, registrar (Claude Code e bloco `mcpServers`), experimentar sem permissão (`DESKGRIP_PLATFORM=fake`), permissões por sistema, as 15 ferramentas, tecla de emergência e registro, HTTP, a tabela "Plataformas" e limites conhecidos. `README.en.md` curto. O README diz, sem esconder: que a `xa11y` já traz um servidor MCP (`xa11y mcp`) e o que este projeto tem a mais; que um agente com terminal consegue rodar `deskgrip resume`; que no Wayland `type` só escreve o que o layout tem e que o portal grava a captura na pasta de imagens antes de ela ser apagada; que a escala diferente de 100% no Windows não foi testada. Na tabela, nenhuma linha diz "provada" antes de um job verde: até lá, "não testado".
 - `docs/validacao.md`: os 26 critérios, cada um com comando, saída resumida e estado (passou, passou só no simulado, não testado).
 - `ci.yml` completo, sobre o da tarefa 1: na matriz `real`, o MCP Inspector (`npx @modelcontextprotocol/inspector@2.20.0 --cli`, com Node 24) listando e chamando ferramentas por stdio e por HTTP; job `evidencia`, que roda `examples/run` na janela de teste, monta o vídeo com `ffmpeg` e guarda imagens, vídeo, `sessao.json` e o executável de cada sistema como artefato; job `wayland` (Sway sem tela, só `tree` e `element`) com `continue-on-error`.
 
 **Prova:**
 ```
-CARGO_BUILD_JOBS=2 vez pesado 3 cargo test -p handpilot --no-default-features
+CARGO_BUILD_JOBS=2 vez pesado 3 cargo test -p deskgrip --no-default-features
 CARGO_BUILD_JOBS=2 vez pesado 3 cargo build --workspace --release
 CARGO_BUILD_JOBS=2 vez pesado 3 cargo clippy --workspace --all-targets -- -D warnings
 CARGO_BUILD_JOBS=2 vez pesado 3 cargo check --workspace --target x86_64-pc-windows-msvc
 CARGO_BUILD_JOBS=2 vez pesado 3 cargo check --workspace --target x86_64-unknown-linux-gnu
-HANDPILOT_PLATFORM=fake cargo run --release --example run -- examples/tarefa.json <temporário>
+DESKGRIP_PLATFORM=fake cargo run --release --example run -- examples/tarefa.json <temporário>
 ruby -ryaml -e 'YAML.load_file(ARGV[0])' .github/workflows/ci.yml
 grep -rn "not_implemented" src/ | grep -v error.rs    # esperado: nada
 git grep -n -E "/Users/|/home/[a-z]" -- . ':!docs/plano.md'    # esperado: nada
@@ -318,7 +318,7 @@ A suíte `real` inteira roda se `doctor` sair com 0; senão, fica não testada e
 **Entrega:**
 - Página conforme "Direção visual": o palco com o cursor e as chamadas em sincronia, a partir de `site/data/sessao.json` (gerado pelo `examples/run` da tarefa 7, contra o simulado; a tarefa 9 troca pela sessão real). Skill `front-end-design-system`. Tokens, Unbounded e Geist Mono dos pacotes `@fontsource-variable` com versão presa. AA, teclado, `prefers-reduced-motion`, legível sem JavaScript. Onde a mídia real ainda não existe, a seção 6 fica fora da página; nada de imagem montada. A matriz de plataformas da página só marca como provado o que o README marca.
 - `pages.yml` com `upload-pages-artifact` e `deploy-pages` em jobs separados (`needs`), como manda o programa.
-- `SECURITY.md` diz o que o projeto é (controle total do desktop por um agente), o que conta como falha (escapar de `--read-only`, passar pela parada sem `handpilot resume`, HTTP alcançado de fora, clique aceito com vista vencida no HTTP, chave ou texto digitado no registro) e o que não conta (um agente com terminal rodar `handpilot resume`).
+- `SECURITY.md` diz o que o projeto é (controle total do desktop por um agente), o que conta como falha (escapar de `--read-only`, passar pela parada sem `deskgrip resume`, HTTP alcançado de fora, clique aceito com vista vencida no HTTP, chave ou texto digitado no registro) e o que não conta (um agente com terminal rodar `deskgrip resume`).
 - `NOTICE` cita a `xa11y` (MIT) e o que foi tomado do servidor MCP dela como referência.
 - `docs/primeiras-tarefas.md` com tarefas pequenas e reais (por exemplo: imagem na área de transferência, portal no Wayland, conferir o Windows a 150%, pacote Homebrew).
 
@@ -342,7 +342,7 @@ Conferir a página pelos sete itens do padrão de design do programa: produto na
 **Arquivos:** `qa/roteiro.md`, `qa/gravar.sh`, `docs/validacao.md`, `docs/decisoes.md`, `README.md`, `site/media/*.png`, `site/media/demo.mp4`, `site/data/sessao.json`, `docs/evidencias/`; na parte B, os arquivos de `src/platform/real/`, `src/overlay.rs`, `tests/real_*.rs` e `.github/workflows/ci.yml` que a correção pedir.
 
 **Parte A, sempre: QA local.** Feita antes de qualquer correção, e anotada em `docs/validacao.md`.
-1. Numa pasta temporária fora do repositório, seguir só o README: compilar, rodar `handpilot doctor`, registrar num cliente MCP e listar as ferramentas. Anotar onde o README falha.
+1. Numa pasta temporária fora do repositório, seguir só o README: compilar, rodar `deskgrip doctor`, registrar num cliente MCP e listar as ferramentas. Anotar onde o README falha.
 2. Rodar a suíte simulada e os comandos de HTTP, parada e registro; conferir os critérios que não dependem de janela. Tentar quebrar o que a revisão do plano apontou: texto de lote no registro, vista vencida no HTTP, tecla duas vezes, parada no meio de texto longo.
 
 **Parte B, só com o repositório publicado: rodadas de CI.** O time não faz push: cada rodada depende de o dono publicar de novo, e esta tarefa só lê o resultado.
