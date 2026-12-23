@@ -13,10 +13,10 @@ Não havia rascunho em `docs/`: a pasta do projeto não existia. O planejamento 
 5. **Coordenada do modelo é pixel da última imagem**, e a vista só muda em `screen`.
 6. **Quinze ferramentas**, com `batch` e com tela nova por padrão em toda ação.
 7. **Sem trava inventada.** Nenhuma lista de aplicativos, nenhuma confirmação. `--read-only` é de quem instala e nasce desligado. Limite do sistema vira erro com código, nunca tentativa de contornar.
-8. **Parada de emergência por arquivo e por tecla**; só a pessoa retoma.
-9. **Registro com redação**: texto digitado e área de transferência entram como contagem de caracteres.
-10. **Cursor em janela pequena**, deslocada 1 ponto do ponteiro, e desenhado na imagem quando a janela não existe. Aparece nas capturas de propósito.
-11. **`eframe` 0.38.1** para a janela do cursor e para a janela de teste, com `glow` e `wgpu`. Recurso `overlay` do Cargo, ligado por padrão.
+8. **Parada de emergência por arquivo e por tecla**; só a pessoa retoma. *Revisto abaixo: a tecla só para, e um agente com terminal consegue retomar.*
+9. **Registro com redação**: texto digitado e área de transferência entram como contagem de caracteres. *Revisto abaixo: vale também dentro de `batch`, e o resultado só leva código e tamanhos.*
+10. **Cursor em janela pequena**, deslocada 1 ponto do ponteiro, e desenhado na imagem quando a janela não existe. Aparece nas capturas de propósito. *Revisto abaixo: o deslocamento não garante nada; o que vale é o clique passante provado.*
+11. **`eframe` 0.38.1** para a janela do cursor e para a janela de teste, com `glow` e `wgpu`. Recurso `overlay` do Cargo, ligado por padrão. *Revisto abaixo: só `wgpu`.*
 12. **Janela de teste única em `eframe` com AccessKit**, que escreve os próprios eventos e retângulos na saída: é a verdade independente dos testes.
 13. **Desktop simulado dentro do produto** (`HANDPILOT_PLATFORM=fake`): é a prova local possível neste Mac e o modo de experimentar sem dar permissão.
 14. **Wayland declarado, não provado.** Caminho da `xa11y` (`uinput`, portal). Um job com Sway tenta a árvore; se não fechar, o README diz não testado.
@@ -31,5 +31,35 @@ Protótipo descartável em pasta temporária, apagada ao final. Resultados na se
 ### Pendências que só o dono resolve
 
 - Liberar Gravação de Tela para o programa que roda os agentes e manter a tela desbloqueada durante as suítes com janela.
-- Publicar o repositório, para o CI provar Windows, Linux e macOS e gerar o print e o vídeo.
+- Publicar o repositório, para o CI provar Windows, Linux e macOS e gerar o print e o vídeo. E publicar de novo depois de cada rodada de correção da tarefa 9 (até três por sistema).
 - Assinar os executáveis.
+
+## 23/12/2026, revisão do plano
+
+O plano foi reprovado com 15 pontos, 7 deles marcados como "bloqueia". Cada um foi conferido antes de mexer nos documentos: os que citam código foram lidos na versão presa, no cache do Cargo (`xa11y` 0.17.0 e as partes de Linux, Windows e núcleo dela, `rmcp` 3.17.0, `egui-winit` 0.38.1); o que cita o CI do repositório da `xa11y` foi lido no `ci.yml` público dela. Os 15 procedem. Doze foram corrigidos como pedido e três com outra forma, explicada mais abaixo.
+
+### Corrigidos como pedido
+
+| # | Ponto | O que mudou |
+|---|---|---|
+| 1 | `type` falha no X11 com caractere fora do layout (confirmado em `plan_keystrokes`: volta `Unsupported` e nada é digitado) | Tarefa 3 escreve o que falta por keycode livre remapeado, com o mapa devolvido também no erro. Wayland declara a limitação em `status`, na tabela e no critério 9, com a sugestão de `element set_value`. Entrou na lista de apostas, com saída |
+| 3 | A mesma tecla parava e retomava | A tecla só para. Retomar é só por `handpilot resume`. Critério 18, tabela de decisões, tarefa 6 e teste de dois disparos. O README diz que um agente com terminal consegue rodar `resume` |
+| 4 | Redação do registro não cobria `batch` nem o resultado (confirmado: a mensagem de erro da `xa11y` traz o caractere e a posição) | Uma função de redação, aplicada a cada item do lote. O resultado entra por um tipo que só tem código e tamanhos. Teste na tarefa 1 e, de ponta a ponta, na tarefa 7 |
+| 6 | "Pontos do desktop" sem unidade (confirmado: pixel físico no Windows, ponto lógico no macOS, e o egui multiplica `OuterPosition` por `pixels_per_point`) | Tabela de unidade no contrato, `Monitor` com `capture_scale` e `ui_scale`, conversão do egui em `domain/view.rs`, RandR dividido pela escala, teste a 150% e com origem negativa. Windows fora de 100% fica "não testado" no README |
+| 8 | Faltava citar o `xa11y mcp` (confirmado: 21 ferramentas, stdio, os dois ciclos) | Citado em `objetivo.md`, na tabela de decisões e no README. O diferencial foi reescrito sem "servidor MCP único". O código dele é referência de esquema e de limites da árvore |
+| 9 | `Mutex` não dá ordem (confirmado: a `rmcp` cria uma tarefa por pedido) | Tokio em `current_thread` e fila `mpsc` para uma thread do desktop, com o pedido enfileirado na primeira linha de `call_tool`. Teste de ordem nas tarefas 1 e 3 |
+| 10 | "O clique nunca cai na janela do cursor" era falso em movimento | O clique passante é requisito provado por sistema no `real_overlay`. Sem a prova, a janela some durante o clique. Texto corrigido na decisão, no cenário 18 e na tarefa 6 |
+| 11 | A `xa11y` não lê a posição do ponteiro (confirmado no `InputProvider`) | `pointer` por sistema em `real/input.rs`, na tarefa 1. No Wayland, a última enviada, dito em `status` |
+| 12 | Captura toca o disco no Wayland (confirmado: o portal grava o PNG e a remoção ignora erro) | Exceção escrita na seção Segurança e na linha do Wayland |
+| 13 | Prova real das tarefas 2 e 3 dependia das irmãs | Teste que depende de outra tarefa paralela leva `integrado` no nome e só é exigido na tarefa 7 |
+| 14 | Pedido de senha sem detecção | `Session::blocker`, conferido antes de agir: dono da janela da frente no macOS, classe da janela ativa no X11. O que não é detectado está na tabela |
+| 15 | `glow` e `wgpu` juntos | Só `wgpu`, sem `--renderer`. A tarefa 1 mede a compilação nos três alvos; `glow` só volta com a falha registrada aqui |
+
+### Corrigidos com outra forma, e por quê
+
+- **Ponto 2, parada no meio de `type` e de `drag`.** Aceito. Das duas saídas oferecidas, ficou trocar `drag` por `button_down` e `button_up` na trait, e não passar o sinal de parada para dentro dela. Motivo: a trait continua sem conhecer a parada, o desktop simulado e o real ficam iguais, e quem confere é um lugar só (`tools/input.rs`, com `Ctx::check_stop`). Para não partir grafema entrou `unicode-segmentation`, que já vinha na árvore pelo `egui`; escrever a regra à mão erraria emoji composto.
+- **Ponto 5, uma vista para vários clientes no HTTP.** Aceito com o número da vista. A alternativa menor, impor um cliente por processo, foi rejeitada: o HTTP é sem sessão, então não há como saber quem é o segundo cliente para recusá-lo.
+- **Ponto 7, CI por último e sem tarefa de correção.** Aceito no conteúdo, com duas diferenças.
+  - *"Criar a tarefa 10": rejeitado na forma.* O programa limita o plano a nove tarefas. A correção por sistema, com limite de três rodadas, virou a parte B da tarefa 9, depois do QA local, que roda antes de qualquer correção para não ser juiz do próprio conserto. O `ci.yml` foi antecipado para a tarefa 1 e completado na 7; a tarefa 8 ficou só com página, licença e comunidade.
+  - *Conceder a permissão ao binário no executor do macOS: rejeitado.* Das duas saídas oferecidas, ficou a outra: `handpilot doctor` é o primeiro passo do job e, se não sair com 0, o macOS fica "não testado" no CI. Motivo: a regra do produto é nunca escrever no banco do TCC, e um script público que faz isso, mesmo só no executor, contradiz o `SECURITY.md` e o pedido do dono ("guiar a pessoa a dar, nunca burlar"). Custo assumido: se o executor não herdar a permissão, o macOS só é provado quando o dono liberar a Gravação de Tela neste Mac.
+- **Rodadas de CI dependem do dono.** O time não faz push. Cada rodada da tarefa 9 precisa de uma nova publicação; a tarefa lê o resultado, corrige e deixa commits locais.
