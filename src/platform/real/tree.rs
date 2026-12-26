@@ -63,6 +63,8 @@ fn node(capture: &Capture, index: usize) -> Node {
         read.value
             .clone()
             .or_else(|| read.numeric_value.map(|number| number.to_string()))
+            // No Linux o texto de um rótulo vem nos dois campos.
+            .filter(|value| read.name.as_ref() != Some(value))
             .unwrap_or_default()
     };
     Node {

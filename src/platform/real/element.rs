@@ -35,7 +35,19 @@ pub fn resolve(scope: &Scope) -> Result<Place, Error> {
             window: None,
         });
     }
-    let app = App::foreground(Duration::ZERO).map_err(translate)?;
+    let app = match App::foreground(Duration::ZERO) {
+        Ok(app) => app,
+        Err(error) => {
+            return windows::open()?
+                .into_iter()
+                .find(|window| window.info.focused)
+                .map(|window| Place {
+                    app: window.app,
+                    window: Some(window.element),
+                })
+                .ok_or_else(|| translate(error));
+        }
+    };
     let mut windows = app.windows().map_err(translate)?;
     let active = windows.iter().position(|window| window.states.active);
     let window = if windows.is_empty() {
