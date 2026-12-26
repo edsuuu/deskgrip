@@ -20,7 +20,7 @@ Needs Rust and, on Linux, `libxkbcommon-dev`.
 git clone https://github.com/edsuuu/deskgrip
 cd deskgrip
 cargo build --release --locked --bins --examples
-DESKGRIP_PLATFORM=fake cargo run --release --locked --example run -- examples/tarefa.json out
+DESKGRIP_PLATFORM=fake cargo run --release --locked --example run -- examples/tarefa.json saida
 ```
 
 ## Register it

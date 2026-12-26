@@ -149,7 +149,7 @@ A tabela de cima diz o que o código faz. Esta diz o que rodou de verdade, contr
 | Janelas, aplicativos e área de transferência | não testado | não testado | não testado | não testado |
 | Cursor na tela e tecla de emergência | não testado | não testado | não testado | não há |
 
-As três primeiras linhas são do commit `88a49aa`. O código mudou depois, e as duas últimas ainda não têm execução verde: os motivos estão em [docs/decisoes.md](docs/decisoes.md).
+As três primeiras linhas são do commit `88a49aa`, e o código mudou depois. As duas últimas só rodaram uma vez, em 26/12/2026, e os três sistemas deram vermelho. As falhas foram corrigidas, mas a correção ainda não rodou: o GitHub Actions deste repositório está parado por cobrança da conta. O que passou e o que falhou nessa execução está em [docs/decisoes.md](docs/decisoes.md).
 
 ## Limites conhecidos
 

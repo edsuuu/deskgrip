@@ -1,3 +1,4 @@
 target/
+/saida/
 .worktrees/
 site/media/tmp/
