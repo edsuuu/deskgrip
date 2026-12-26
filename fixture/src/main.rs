@@ -170,17 +170,22 @@ impl Fixture {
     fn items(&mut self, ui: &mut Ui) {
         let mut offset = 0.0;
         let list = |ui: &mut Ui| {
-            let scrolled = egui::ScrollArea::vertical().auto_shrink(false).show_rows(
-                ui,
-                ROW,
-                ITEMS,
-                |ui, rows| {
-                    for row in rows {
-                        ui.add_sized([200.0, ROW], egui::Label::new(format!("Item {}", row + 1)));
-                    }
-                },
-            );
-            offset = scrolled.state.clamped_offset().y;
+            // O lugar que `put` dá centraliza e estica: sem isto o primeiro item
+            // ocuparia a lista inteira.
+            let scrolled = ui.vertical(|ui| {
+                egui::ScrollArea::vertical().auto_shrink(false).show_rows(
+                    ui,
+                    ROW,
+                    ITEMS,
+                    |ui, rows| {
+                        for row in rows {
+                            let item = egui::Label::new(format!("Item {}", row + 1));
+                            ui.add_sized([200.0, ROW], item);
+                        }
+                    },
+                )
+            });
+            offset = scrolled.inner.state.clamped_offset().y;
             ui.response()
         };
         self.put(ui, "Itens", list);
@@ -309,9 +314,19 @@ fn print_clicks(name: &str, response: &Response) {
         } else {
             1
         };
-        let held = response
-            .ctx
-            .input(|input| modifiers(input.modifiers).join("+"));
+        // As do momento do clique: no fim do quadro a tecla já pode ter subido.
+        let held = response.ctx.input(|input| {
+            input.events.iter().rev().find_map(|event| match event {
+                Event::PointerButton {
+                    button: clicked,
+                    pressed: false,
+                    modifiers: held,
+                    ..
+                } if *clicked == button => Some(modifiers(*held).join("+")),
+                _ => None,
+            })
+        });
+        let held = held.unwrap_or_default();
         let event = format!("fixture: click {name} {button_name} {count} {held}");
         println!("{}", event.trim_end());
     }

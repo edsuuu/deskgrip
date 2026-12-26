@@ -48,6 +48,25 @@ fn look(server: &Server) -> (RgbImage, Shown) {
     (screen.image.unwrap(), Shown::read(&screen.text))
 }
 
+/// A tela com o cursor em `x` e `y`. A resposta de `move` não espera a janela
+/// chegar, e quem olha aqui é outro processo.
+fn look_for_the_cursor(server: &Server, x: u32, y: u32) -> RgbImage {
+    let started = Instant::now();
+    loop {
+        let (screen, _) = look(server);
+        let found = magenta_near(&screen, x, y);
+        if found > 20 || started.elapsed() > Duration::from_secs(5) {
+            println!("magenta: {found} em {} ms", started.elapsed().as_millis());
+            screen
+                .save(PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("cursor-na-tela.png"))
+                .unwrap();
+            assert!(found > 20, "o cursor não apareceu em {x},{y}");
+            return screen;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
 #[test]
 #[ignore = "move o ponteiro; rode com DESKGRIP_E2E=1"]
 fn the_arrow_is_on_the_screen_and_the_rest_of_the_window_is_not() {
@@ -55,15 +74,9 @@ fn the_arrow_is_on_the_screen_and_the_rest_of_the_window_is_not() {
     let _fixture = Fixture::open();
     let (before, _) = look(&observer);
     let (x, y) = (before.width() / 2, before.height() / 2);
+    assert_eq!(magenta_near(&before, x, y), 0);
     act(&server, "move", json!({"x": x, "y": y}));
-    let (after, _) = look(&observer);
-    after
-        .save(PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("cursor-na-tela.png"))
-        .unwrap();
-
-    let (without, with) = (magenta_near(&before, x, y), magenta_near(&after, x, y));
-    println!("magenta: {without} antes, {with} depois");
-    assert!(without == 0 && with > 20);
+    let after = look_for_the_cursor(&observer, x, y);
     // Por dentro e na borda da janela, que vai de 1 a 32 além do ponteiro.
     for (right, down) in [(28, 28), (28, 4), (20, 30), (32, 16), (16, 32), (24, 1)] {
         let at = (x + right, y + down);
@@ -102,8 +115,7 @@ fn clicks_go_through_the_window() {
     // A janela fica parada em cima do alvo, e outro processo clica nela.
     let tip = json!({"x": x - INSIDE.0, "y": y - INSIDE.1});
     act(&server, "move", tip);
-    let (covered, _) = look(&observer);
-    assert!(magenta_near(&covered, x - INSIDE.0, y - INSIDE.1) > 20);
+    look_for_the_cursor(&observer, x - INSIDE.0, y - INSIDE.1);
     act(&observer, "click", json!({"x": x, "y": y}));
     fixture.wait_for("fixture: click Alvo C left 1");
 
