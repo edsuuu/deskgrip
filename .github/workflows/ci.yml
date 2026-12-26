@@ -184,11 +184,10 @@ jobs:
           name: evidencia
           path: evidencia
 
-  # Só tenta: o Wayland é declarado, não prometido. Nada aqui concede permissão.
+  # Só `tree` e `element`, no Sway: nada aqui concede permissão, e sem ela não há mouse.
   wayland:
     needs: real
     if: ${{ !cancelled() && github.event_name == 'push' }}
-    continue-on-error: true
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -205,7 +204,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             at-spi2-core dbus grim libxkbcommon-dev libxkbcommon-x11-0 mesa-vulkan-drivers pipewire sway \
-            xdg-desktop-portal xdg-desktop-portal-wlr
+            xdg-desktop-portal xdg-desktop-portal-wlr xwayland
       - run: cargo build --workspace --release --bins --test wayland_a11y --locked
       - run: |
           export XDG_RUNTIME_DIR=$(mktemp -d) XDG_CURRENT_DESKTOP=sway
@@ -219,7 +218,7 @@ jobs:
           dbus-send --session --print-reply --dest=org.a11y.Bus /org/a11y/bus \
             org.freedesktop.DBus.Properties.Set \
             string:org.a11y.Status string:IsEnabled variant:boolean:true
-          cargo test --workspace --release --test wayland_a11y --locked -- --ignored --nocapture
+          cargo test --workspace --release --test wayland_a11y --locked -- --ignored --test-threads=1 --nocapture
           echo $? > code
           swaymsg exit
           SESSION

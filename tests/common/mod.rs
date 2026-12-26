@@ -368,9 +368,23 @@ pub struct Fixture {
 
 impl Fixture {
     pub fn open() -> Self {
-        let path = PathBuf::from(DESKGRIP)
-            .with_file_name(format!("fixture{}", std::env::consts::EXE_SUFFIX));
-        let mut child = Command::new(&path)
+        Self::start(&mut Self::command())
+    }
+
+    /// Numa sessão Wayland, a mesma janela como programa do X11.
+    pub fn open_in_xwayland() -> Self {
+        Self::start(Self::command().env_remove("WAYLAND_DISPLAY"))
+    }
+
+    fn command() -> Command {
+        Command::new(
+            PathBuf::from(DESKGRIP)
+                .with_file_name(format!("fixture{}", std::env::consts::EXE_SUFFIX)),
+        )
+    }
+
+    fn start(command: &mut Command) -> Self {
+        let mut child = command
             .stdout(Stdio::piped())
             .spawn()
             .unwrap_or_else(|error| panic!("rode antes `cargo build -p fixture`: {error}"));
