@@ -114,6 +114,14 @@ jobs:
         if: ${{ !cancelled() && steps.doctor.outcome == 'success' }}
         timeout-minutes: 5
         run: bash qa/gravar.sh target/release evidencia
+      - name: Nenhum processo sobrou
+        if: ${{ !cancelled() && steps.doctor.outcome == 'success' }}
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            ! tasklist | grep -iE 'deskgrip|fixture'
+          else
+            ! pgrep -fl 'release/(deskgrip|fixture)'
+          fi
       # O primeiro quadro da janela do cursor.
       - name: Quadro do cursor
         if: ${{ !cancelled() && steps.doctor.outcome == 'success' }}
