@@ -20,6 +20,24 @@ fn reads_the_tree_and_presses_by_name() {
     assert!(status.contains("sessão: wayland"));
     let _fixture = Fixture::open();
 
+    let since = std::time::Instant::now();
+    for _ in 0..15 {
+        println!("DIAG {:?}", since.elapsed());
+        println!(
+            "DIAG windows {}",
+            server.call("windows", json!({"action": "list"})).text
+        );
+        println!(
+            "DIAG apps {}",
+            server.call("apps", json!({"action": "list"})).text
+        );
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    }
+    let sway = std::process::Command::new("swaymsg")
+        .args(["-t", "get_tree"])
+        .output()
+        .unwrap();
+    println!("DIAG sway {}", String::from_utf8_lossy(&sway.stdout));
     let tree = server.call("tree", json!({"window": TITLE}));
     println!("{}", tree.text);
     assert!(!tree.failed && tree.text.contains("\"Contagem: 0\""));
