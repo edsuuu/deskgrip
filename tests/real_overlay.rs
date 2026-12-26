@@ -1,5 +1,6 @@
 //! A janela do cursor e a tecla de emergência na tela de verdade. Um segundo
-//! servidor, sem janela, é quem olha e quem clica. Só roda com `DESKGRIP_E2E=1`.
+//! servidor, sem janela, é quem olha e quem clica. Só ele captura: no macOS, a
+//! captura de dois processos do mesmo programa trava. Roda com `DESKGRIP_E2E=1`.
 
 mod common;
 
@@ -32,7 +33,8 @@ fn observer() -> Server {
     Server::real_with(&["--no-overlay"], &[])
 }
 
-fn act(server: &Server, tool: &str, args: Value) -> String {
+fn act(server: &Server, tool: &str, mut args: Value) -> String {
+    args["screen"] = json!(false);
     let answer = server.call(tool, args);
     println!("{}", answer.text);
     assert!(!answer.failed, "{tool}: {}", answer.text);
@@ -51,7 +53,6 @@ fn look(server: &Server) -> (RgbImage, Shown) {
 fn the_arrow_is_on_the_screen_and_the_rest_of_the_window_is_not() {
     let (server, observer) = (open(&[], &[]), observer());
     let _fixture = Fixture::open();
-    look(&server);
     let (before, _) = look(&observer);
     let (x, y) = (before.width() / 2, before.height() / 2);
     act(&server, "move", json!({"x": x, "y": y}));
@@ -63,7 +64,8 @@ fn the_arrow_is_on_the_screen_and_the_rest_of_the_window_is_not() {
     let (without, with) = (magenta_near(&before, x, y), magenta_near(&after, x, y));
     println!("magenta: {without} antes, {with} depois");
     assert!(without == 0 && with > 20);
-    for (right, down) in [(28, 28), (28, 4), (20, 30)] {
+    // Por dentro e na borda da janela, que vai de 1 a 32 além do ponteiro.
+    for (right, down) in [(28, 28), (28, 4), (20, 30), (32, 16), (16, 32), (24, 1)] {
         let at = (x + right, y + down);
         assert_eq!(
             before.get_pixel(at.0, at.1),
@@ -71,16 +73,21 @@ fn the_arrow_is_on_the_screen_and_the_rest_of_the_window_is_not() {
             "a janela cobre {at:?}, fora da seta"
         );
     }
+}
 
-    // Quem tem a janela também a vê na imagem, e a esconde quando pedem.
-    let own = server
-        .call("screen", json!({"format": "png"}))
-        .image
-        .unwrap();
+#[test]
+#[ignore = "move o ponteiro; rode com DESKGRIP_E2E=1"]
+fn who_owns_the_window_sees_it_and_can_hide_it() {
+    let server = open(&[], &[]);
+    let (image, _) = look(&server);
+    let (x, y) = (image.width() / 2, image.height() / 2);
+    act(&server, "move", json!({"x": x, "y": y}));
+    let own = server.call("screen", json!({"format": "png"}));
+    let own = own.image.unwrap();
     assert!(magenta_near(&own, x, y) > 20);
     let (hidden, _) = look(&server);
     assert_eq!(magenta_near(&hidden, x, y), 0);
-    let windows = act(&server, "windows", json!({"action": "list"}));
+    let windows = server.call("windows", json!({"action": "list"})).text;
     assert!(!windows.contains("deskgrip cursor"), "{windows}");
 }
 
@@ -89,7 +96,6 @@ fn the_arrow_is_on_the_screen_and_the_rest_of_the_window_is_not() {
 fn clicks_go_through_the_window() {
     let (server, observer) = (open(&[], &[("DESKGRIP_OVERLAY_TRUST", "1")]), observer());
     let mut fixture = Fixture::open();
-    look(&server);
     let (_, shown) = look(&observer);
     let (x, y) = shown.pixel(fixture.rect("Alvo C"));
 
@@ -130,7 +136,10 @@ fn the_emergency_key_stops_and_never_resumes() {
         "{status}"
     );
     for _ in 0..2 {
-        act(&observer, "key", json!({"combo": combo}));
+        // No macOS o sistema entrega o atalho e some com a tecla: quem a enviou
+        // responde que ela não chegou.
+        let pressed = observer.call("key", json!({"combo": combo, "screen": false}));
+        println!("{}", pressed.text);
         let limit = Instant::now() + Duration::from_secs(5);
         while !server.home.0.join("STOP").exists() {
             assert!(Instant::now() < limit, "a tecla não parou nada");

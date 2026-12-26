@@ -148,7 +148,7 @@ fn opens_and_quits_a_program_by_path() {
 
     let quit = server.call("apps", json!({"action": "quit", "name": pid}));
     println!("{}", quit.text);
-    assert!(!quit.failed && quit.text.ends_with("encerrado"));
+    assert!(!quit.failed && quit.text.contains(") encerrado"));
     assert!(window(&server).is_none());
 
     let missing = json!({"action": "open", "name": "programa-que-nao-existe"});
@@ -171,7 +171,7 @@ fn opens_a_program_by_name() {
     std::thread::sleep(Duration::from_secs(3));
     let quit = server.call("apps", json!({"action": "quit", "name": pid}));
     println!("{}", quit.text);
-    assert!(!quit.failed && quit.text.ends_with("encerrado"));
+    assert!(!quit.failed && quit.text.contains(") encerrado"));
 }
 
 #[test]
