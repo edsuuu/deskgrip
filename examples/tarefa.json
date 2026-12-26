@@ -1,0 +1,25 @@
+[
+  {"tool": "screen", "args": {"window": "deskgrip Fixture"}},
+  {"tool": "tree", "args": {"window": "deskgrip Fixture"}},
+  {"tool": "click", "args": {"window": "deskgrip Fixture", "target": "button[name='Somar']"}},
+  {"tool": "type", "args": {"target": "text_field[name='Nome']", "text": "Ana"}},
+  {"tool": "click", "args": {"target": "check_box[name='Aceito']"}},
+  {"tool": "drag", "args": {"from": {"target": "slider[name='Volume']"}, "to": {"target": "[name='volume: 0']"}}},
+  {"tool": "scroll", "args": {"target": "[name='Item 3']", "dy": 6}},
+  {"tool": "click", "args": {"target": "button[name='Mostrar depois']"}},
+  {"tool": "wait", "args": {"for": "text", "text": "Cheguei"}},
+  {"tool": "click", "args": {"target": "button[name='Alvo NE']"}},
+  {"tool": "click", "args": {"target": "button[name='Alvo SE']"}},
+  {"tool": "click", "args": {"target": "button[name='Alvo SO']"}},
+  {
+    "tool": "batch",
+    "args": {
+      "actions": [
+        {"tool": "click", "args": {"target": "button[name='Somar']"}},
+        {"tool": "click", "args": {"target": "button[name='Somar']"}},
+        {"tool": "element", "args": {"target": "text_field[name='Nome']", "action": "set_value", "value": "Ana e Rui"}},
+        {"tool": "move", "args": {"target": "button[name='Alvo C']"}}
+      ]
+    }
+  }
+]
