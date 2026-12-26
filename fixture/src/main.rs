@@ -82,9 +82,8 @@ impl Fixture {
         let [x, y, width, height] = place(name).map(|value| value as f32);
         let origin = ui.max_rect().min;
         let area = Rect::from_min_size(origin + vec2(x, y), vec2(width, height));
-        let response = ui.put(area, widget);
-        self.rects.push((name.to_owned(), response.rect));
-        response
+        self.rects.push((name.to_owned(), area));
+        ui.put(area, widget)
     }
 
     fn form(&mut self, ui: &mut Ui) {
@@ -147,9 +146,8 @@ impl Fixture {
             let twin = self.put(ui, place, egui::Button::new("Duplicado"));
             print_clicks("Duplicado", &twin);
         }
-        ui.add_enabled_ui(false, |ui| {
-            self.put(ui, "Desligado", egui::Button::new("Desligado"));
-        });
+        let disabled = |ui: &mut Ui| ui.add_enabled(false, egui::Button::new("Desligado"));
+        self.put(ui, "Desligado", disabled);
         if self
             .put(ui, "Segunda janela", egui::Button::new("Segunda janela"))
             .clicked()
