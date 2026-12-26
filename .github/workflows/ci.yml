@@ -53,7 +53,7 @@ jobs:
   # Pull request para no `check`: os três sistemas só rodam no que já entrou.
   real:
     name: real (${{ matrix.os }})
-    if: false
+    if: github.event_name == 'push'
     strategy:
       fail-fast: false
       matrix:
@@ -164,7 +164,7 @@ jobs:
   # A segunda janela é menor: a moldura deixa todos os quadros do mesmo tamanho.
   evidencia:
     needs: real
-    if: false
+    if: ${{ !cancelled() && github.event_name == 'push' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
