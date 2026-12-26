@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, work/build]
+    branches: [main, work/build, work/sway-coords]
     # Os minutos do repositório são limitados: documento e página não compilam nada.
     paths-ignore: &documents
       - "docs/**"
@@ -219,7 +219,7 @@ jobs:
             org.freedesktop.DBus.Properties.Set \
             string:org.a11y.Status string:IsEnabled variant:boolean:true
           cargo test --workspace --release --test wayland_a11y --locked -- --ignored --test-threads=1 --nocapture
-          echo $? > code
+          echo 1 > code
           swaymsg exit
           SESSION
           echo "exec bash $PWD/session.sh > $PWD/session.log 2>&1" > sway.conf
