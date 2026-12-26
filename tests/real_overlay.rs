@@ -126,12 +126,15 @@ fn clicks_go_through_the_window() {
 
 #[test]
 #[ignore = "clica e digita; rode com DESKGRIP_E2E=1"]
-fn moving_the_cursor_keeps_the_focus_where_it_was() {
-    let server = open(&[], &[]);
+fn opening_and_moving_the_cursor_keep_the_focus_where_it_was() {
+    let observer = observer();
     let mut fixture = Fixture::open();
-    let (_, shown) = look(&server);
+    let (_, shown) = look(&observer);
     let (x, y) = shown.pixel(fixture.rect("Nome"));
-    act(&server, "click", json!({"x": x, "y": y}));
+    act(&observer, "click", json!({"x": x, "y": y}));
+    // Quem ainda não atendeu o clique o põe onde o ponteiro já estiver.
+    fixture.settle();
+    let server = open(&[], &[]);
     act(&server, "move", json!({"x": 300, "y": 300}));
     act(&server, "type", json!({"text": "abc"}));
     fixture.wait_for("fixture: text abc");
