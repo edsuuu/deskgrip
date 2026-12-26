@@ -63,3 +63,36 @@ O plano foi reprovado com 15 pontos, 7 deles marcados como "bloqueia". Cada um f
   - *"Criar a tarefa 10": rejeitado na forma.* O programa limita o plano a nove tarefas. A correção por sistema, com limite de três rodadas, virou a parte B da tarefa 9, depois do QA local, que roda antes de qualquer correção para não ser juiz do próprio conserto. O `ci.yml` foi antecipado para a tarefa 1 e completado na 7; a tarefa 8 ficou só com página, licença e comunidade.
   - *Conceder a permissão ao binário no executor do macOS: rejeitado.* Das duas saídas oferecidas, ficou a outra: `deskgrip doctor` é o primeiro passo do job e, se não sair com 0, o macOS fica "não testado" no CI. Motivo: a regra do produto é nunca escrever no banco do TCC, e um script público que faz isso, mesmo só no executor, contradiz o `SECURITY.md` e o pedido do dono ("guiar a pessoa a dar, nunca burlar"). Custo assumido: se o executor não herdar a permissão, o macOS só é provado quando o dono liberar a Gravação de Tela neste Mac.
 - **Rodadas de CI dependem do dono.** O time não faz push. Cada rodada da tarefa 9 precisa de uma nova publicação; a tarefa lê o resultado, corrige e deixa commits locais.
+
+## 25/12/2026, etapa 1: fio de ponta a ponta
+
+### O que mudou no plano nesta rodada
+
+Vale o que está aqui quando o plano disser outra coisa.
+
+1. **O time envia a branch `work/build`.** O plano dizia que o push era do dono. A `main` continua intocada, sem PR e sem publicação de versão. Um push por etapa, com as mudanças juntas, porque os minutos do repositório privado são limitados.
+2. **Nada real neste Mac.** Nem `doctor`, nem janela de teste, nem captura, nem pedido de permissão: aqui só com `DESKGRIP_PLATFORM=fake`. O que o plano mandava provar em tela neste Mac é provado no GitHub Actions ou fica pendente.
+3. **Etapas em sequência, em `work/build`, sem worktrees.** As tarefas que o plano rodava em paralelo entram uma depois da outra.
+4. **`vez pesado 1`, com `-j 4`.** Substitui `vez pesado 3` com `CARGO_BUILD_JOBS=2`. `vez tela` não é usado: suíte com janela só no Actions.
+
+### As três apostas de abertura
+
+| Aposta | Resultado em 25/12/2026 |
+|---|---|
+| `eframe` 0.38.1 só com `wgpu` compila nos três alvos | Confirmada. `cargo check --workspace --all-targets` passa em `aarch64-apple-darwin`, `x86_64-pc-windows-msvc` e `x86_64-unknown-linux-gnu`. O `glow` não volta. Isto é verificação de tipos, não janela aberta: quem mede a janela é o CI |
+| Sem o recurso `overlay`, `eframe` e `global-hotkey` saem da árvore | Confirmada. `cargo tree -p deskgrip --no-default-features` não lista nenhum dos dois, em nenhum dos três alvos |
+| `unicode-segmentation` 1.14.0 existe no registro | Confirmada. É a versão presa no `Cargo.lock` |
+
+### Escolhas desta etapa
+
+| Decisão | Por quê |
+|---|---|
+| No CI, o macOS real é o job `real-macos`, fora da matriz `real` | O `if` de um job não enxerga a matriz, e pular passo a passo deixaria a célula verde. À parte, ele aparece como pulado |
+| `egui` sem o recurso `accesskit` | O recurso não existe no `egui` 0.38.1; quem o liga é o `eframe` |
+| `x11rb` com `resource_manager`, `tokio` com `sync` | Ler o `Xft.dpi`, de onde sai a escala no X11; devolver a resposta da fila para a tarefa do protocolo |
+| `opt-level = 1` no perfil de desenvolvimento | Reduzir a imagem e gerar JPEG sem otimização deixaria a suíte lenta |
+| A posição dos controles da janela de teste mora em `platform/fake.rs` e a `fixture` a importa | Uma tabela só: as duas suítes não têm como discordar |
+| Se a ação saiu e a imagem falhou, o erro diz que a ação já foi feita | Quem lê só o código repetiria um clique que já aconteceu |
+| Num lote, `view` vai no lote; no passo é recusado | O número muda no meio do lote e quem monta a chamada não tem como saber o próximo |
+| `status` e `doctor` dizem quais ferramentas ainda não existem | O desktop simulado já sabe fazer tudo; sem isso a tabela prometeria o que responde `not_implemented` |
+| Compilar no Linux pede `libxkbcommon-dev` | A `xa11y` liga com a `libxkbcommon`. O `cargo check` de outro sistema não acusa, porque não chega a ligar |
