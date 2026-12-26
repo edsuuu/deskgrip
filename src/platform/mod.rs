@@ -12,6 +12,9 @@ use crate::error::{Code, Error};
 pub mod fake;
 pub mod real;
 
+/// Quantos candidatos um erro `ambiguous` lista.
+pub const MAX_CANDIDATES: usize = 8;
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Monitor {
     pub index: usize,
@@ -180,7 +183,14 @@ pub trait Desktop: Send {
     /// Solta botões e modificadoras.
     fn release_all(&mut self);
 
-    fn tree(&mut self, scope: &Scope, depth: usize, max_nodes: usize) -> Result<Node, Error>;
+    /// A janela ou o aplicativo do escopo; com seletor, cada elemento que serve.
+    fn tree(
+        &mut self,
+        scope: &Scope,
+        selector: Option<&str>,
+        depth: usize,
+        max_nodes: usize,
+    ) -> Result<Vec<Node>, Error>;
     fn locate(&mut self, scope: &Scope, selector: &str) -> Result<Vec<Found>, Error>;
     fn perform(
         &mut self,
@@ -197,6 +207,40 @@ pub trait Desktop: Send {
 
     fn clipboard_text(&mut self) -> Result<String, Error>;
     fn set_clipboard_text(&mut self, text: &str) -> Result<(), Error>;
+}
+
+/// A posição da janela com este id ou título; sem igual, com este trecho no título.
+pub fn find_window(windows: &[WindowInfo], wanted: &str) -> Result<usize, Error> {
+    let lower = wanted.to_lowercase();
+    let matching = |test: &dyn Fn(&WindowInfo) -> bool| -> Vec<usize> {
+        (0..windows.len())
+            .filter(|index| test(&windows[*index]))
+            .collect()
+    };
+    let mut found = matching(&|window| window.id == wanted || window.title == wanted);
+    if found.is_empty() {
+        found = matching(&|window| window.title.to_lowercase().contains(&lower));
+    }
+    match found.as_slice() {
+        [] => Err(Error::new(
+            Code::NotFound,
+            format!("não achei a janela `{wanted}`"),
+        )),
+        [index] => Ok(*index),
+        several => Err(Error::new(
+            Code::Ambiguous,
+            format!(
+                "`{wanted}` serve a {} janelas: {}",
+                several.len(),
+                several
+                    .iter()
+                    .take(MAX_CANDIDATES)
+                    .map(|index| format!("{} \"{}\"", windows[*index].id, windows[*index].title))
+                    .collect::<Vec<_>>()
+                    .join("; ")
+            ),
+        )),
+    }
 }
 
 /// Abre o desktop real, ou o simulado com `DESKGRIP_PLATFORM=fake`.

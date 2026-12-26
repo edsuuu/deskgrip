@@ -80,8 +80,8 @@ impl Server {
 fn result(reply: Reply) -> CallToolResult {
     let mut content = vec![ContentBlock::text(reply.text)];
     if let Some(image) = reply.image {
-        let encoded = base64::engine::general_purpose::STANDARD.encode(image.jpeg);
-        content.push(ContentBlock::image(encoded, "image/jpeg"));
+        let encoded = base64::engine::general_purpose::STANDARD.encode(image.bytes);
+        content.push(ContentBlock::image(encoded, image.format.mime()));
     }
     if reply.failed.is_some() {
         CallToolResult::error(content)

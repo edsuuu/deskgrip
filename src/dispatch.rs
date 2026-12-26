@@ -8,16 +8,16 @@ use std::time::{Duration, Instant};
 use tokio::sync::oneshot;
 
 use crate::domain::cursor;
+use crate::domain::frame::{Bitmap, Format};
+use crate::domain::outline;
 use crate::domain::view::{Point, View};
 use crate::domain::wait;
 use crate::error::{Code, Error};
 use crate::log::{Log, Outcome};
 use crate::overlay::{self, CursorEvent};
-use crate::platform::{Desktop, Scope};
+use crate::platform::{Desktop, Found, MAX_CANDIDATES, Scope};
 use crate::stop::Stop;
 use crate::tools::{self, Args, Output, Shot, Tool};
-
-const MAX_CANDIDATES: usize = 8;
 
 #[derive(Debug, Clone)]
 pub struct Options {
@@ -50,7 +50,8 @@ pub struct Job {
 }
 
 pub struct Picture {
-    pub jpeg: Vec<u8>,
+    pub bytes: Vec<u8>,
+    pub format: Format,
     pub width: u32,
     pub height: u32,
 }
@@ -69,6 +70,8 @@ pub struct Ctx {
     pub options: Options,
     view: Option<View>,
     view_id: u64,
+    /// A última imagem enviada, reduzida; some quando algo age ou a vista muda.
+    seen: Option<Bitmap>,
     cursor: Sender<CursorEvent>,
     cancelled: Box<dyn Fn() -> bool + Send>,
 }
@@ -106,6 +109,7 @@ impl Ctx {
     pub fn set_view(&mut self, view: View) {
         self.view = Some(view);
         self.view_id += 1;
+        self.seen = None;
     }
 
     pub fn describe_view(&mut self) -> Result<String, Error> {
@@ -126,12 +130,12 @@ impl Ctx {
     }
 
     /// Onde agir: `x` e `y` pela vista, ou o centro do elemento em `target`.
-    pub fn point(&mut self, args: &Args) -> Result<Point, Error> {
+    pub fn point(&mut self, place: &Args, scope: &Scope) -> Result<Point, Error> {
         let view = self.view()?;
-        if let Some(target) = tools::text(args, "target") {
-            return self.point_of(view, args, target);
+        if let Some(target) = tools::text(place, "target") {
+            return self.point_of(view, scope, target);
         }
-        let axis = |name: &str| tools::number(args, name).unwrap_or(-1.0);
+        let axis = |name: &str| tools::number(place, name).unwrap_or(-1.0);
         let (x, y) = (axis("x"), axis("y"));
         if !(0.0..f64::from(view.width)).contains(&x) || !(0.0..f64::from(view.height)).contains(&y)
         {
@@ -143,51 +147,40 @@ impl Ctx {
         Ok(view.to_desktop(x, y))
     }
 
-    fn point_of(&mut self, view: View, args: &Args, target: &str) -> Result<Point, Error> {
-        let scope = Scope {
-            app: tools::text(args, "app").map(str::to_owned),
-            window: tools::text(args, "window").map(str::to_owned),
-        };
-        let found = self.desktop.locate(&scope, target)?;
-        let element = match found.as_slice() {
-            [] => {
-                return Err(Error::new(
-                    Code::NotFound,
-                    format!("nenhum elemento em `{target}`"),
-                ));
-            }
-            [element] => element,
+    /// O elemento do seletor, que precisa servir a um só.
+    pub fn only(&mut self, scope: &Scope, target: &str) -> Result<Found, Error> {
+        let view = self.view()?;
+        let mut found = self.desktop.locate(scope, target)?;
+        match found.as_slice() {
+            [] => Err(Error::new(
+                Code::NotFound,
+                format!("nenhum elemento em `{target}`"),
+            )),
+            [_] => Ok(found.remove(0)),
             several => {
                 let candidates: Vec<String> = several
                     .iter()
                     .take(MAX_CANDIDATES)
                     .map(|element| {
-                        let place = element
-                            .bounds
-                            .and_then(|bounds| view.rect_to_image(bounds))
-                            .map_or_else(
-                                || "fora da vista".to_owned(),
-                                |area| {
-                                    format!(
-                                        "@{:.0},{:.0} {:.0}x{:.0}",
-                                        area.x, area.y, area.width, area.height
-                                    )
-                                },
-                            );
+                        let place = outline::place(element.bounds, &view);
                         format!("{} \"{}\" {place}", element.role, element.name)
                     })
                     .collect();
-                return Err(Error::new(
+                Err(Error::new(
                     Code::Ambiguous,
                     format!(
                         "`{target}` serve a {} elementos: {}",
                         several.len(),
                         candidates.join("; ")
                     ),
-                ));
+                ))
             }
-        };
-        let center = element
+        }
+    }
+
+    fn point_of(&mut self, view: View, scope: &Scope, target: &str) -> Result<Point, Error> {
+        let center = self
+            .only(scope, target)?
             .bounds
             .map(|bounds| bounds.center())
             .ok_or_else(|| {
@@ -203,6 +196,36 @@ impl Ctx {
             ));
         }
         Ok(center)
+    }
+
+    /// Leva o ponteiro e avisa a janela do cursor.
+    pub fn move_pointer(&mut self, to: Point) -> Result<(), Error> {
+        self.desktop.move_pointer(to)?;
+        // Sem janela do cursor não há quem receba.
+        let _ = self.cursor.send(CursorEvent::MoveTo(to));
+        Ok(())
+    }
+
+    /// Os pixels da vista atual, no tamanho em que o cliente os vê.
+    fn frame(&mut self) -> Result<Bitmap, Error> {
+        let view = self.view()?;
+        self.desktop
+            .capture(view.area)?
+            .resize(view.width, view.height)
+    }
+
+    /// A vista agora, reduzida para comparar com outra.
+    pub fn glance(&mut self) -> Result<Bitmap, Error> {
+        self.frame()?.thumbnail()
+    }
+
+    /// De onde contar uma mudança: a última imagem que o cliente recebeu, ou
+    /// agora, se algo agiu depois dela.
+    pub fn last_seen(&mut self) -> Result<Bitmap, Error> {
+        match self.seen.clone() {
+            Some(seen) => Ok(seen),
+            None => self.glance(),
+        }
     }
 
     /// Enquanto não houver prova de que o clique atravessa, a janela do cursor
@@ -273,6 +296,9 @@ impl Ctx {
     /// Uma ferramenta só, sem imagem. Se a ação falhar no meio, solta tudo.
     fn step(&mut self, tool: &Tool, args: &Args) -> Result<Output, Error> {
         self.check_allowed(tool, args)?;
+        if tool.acts_with(args) {
+            self.seen = None;
+        }
         let result = tools::run(self, tool, args);
         if result.is_err() && tool.acts_with(args) {
             self.desktop.release_all();
@@ -283,10 +309,8 @@ impl Ctx {
     fn picture(&mut self, shot: Shot) -> Result<Picture, Error> {
         self.check_stop()?;
         let view = self.view()?;
-        let mut bitmap = self
-            .desktop
-            .capture(view.area)?
-            .resize(view.width, view.height)?;
+        let mut bitmap = self.frame()?;
+        self.seen = Some(bitmap.thumbnail()?);
         if shot.cursor && !overlay::available() {
             let pointer = self.desktop.pointer()?;
             if let Some((x, y)) = view.to_image(pointer) {
@@ -294,13 +318,15 @@ impl Ctx {
             }
         }
         Ok(Picture {
-            jpeg: bitmap.to_jpeg()?,
+            bytes: bitmap.encode(shot.format)?,
+            format: shot.format,
             width: view.width,
             height: view.height,
         })
     }
 
-    fn settle(&self, milliseconds: u64) -> Result<(), Error> {
+    /// Espera em passos curtos, com a parada conferida a cada um.
+    pub fn settle(&self, milliseconds: u64) -> Result<(), Error> {
         wait::pause(
             Duration::from_millis(milliseconds),
             std::thread::sleep,
@@ -333,6 +359,7 @@ impl Dispatcher {
                 options,
                 view: None,
                 view_id: 0,
+                seen: None,
                 cursor,
                 cancelled: Box::new(|| false),
             },
@@ -426,7 +453,10 @@ impl Dispatcher {
     fn after_acting(&mut self, args: &Args) -> Result<(String, Picture), Error> {
         self.ctx.check_stop()?;
         self.ctx.settle(self.ctx.settle_ms(args))?;
-        let image = self.ctx.picture(Shot { cursor: true })?;
+        let image = self.ctx.picture(Shot {
+            cursor: true,
+            format: Format::Jpeg,
+        })?;
         Ok((self.ctx.describe_view()?, image))
     }
 

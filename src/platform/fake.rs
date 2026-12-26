@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 use super::{
     AppInfo, Bitmap, Button, Capability, Chord, Desktop, Display, ElementAction, Found, Monitor,
     Node, Os, Permission, Point, Rect, Scope, Session, Support, WindowAction, WindowInfo,
+    find_window,
 };
 use crate::error::{Code, Error};
 
@@ -22,6 +23,8 @@ const LEFT_SCREEN: Rect = Rect {
     width: 1024.0,
     height: 768.0,
 };
+/// O monitor da esquerda fica em 1x também com `scale2`: as escalas são diferentes.
+const LEFT_SCALE: f64 = 1.0;
 const APP: &str = "fixture";
 const PID: u32 = 4242;
 const MAIN: &str = "deskgrip Fixture";
@@ -410,35 +413,27 @@ impl FakeDesktop {
                 .rev()
                 .find(|window| !window.minimized)
                 .ok_or_else(|| missing("janela em foco")),
-            Some(title) => self.find_window(title).map(|index| &self.windows[index]),
+            Some(title) => {
+                find_window(&self.window_list(), title).map(|index| &self.windows[index])
+            }
         }
     }
 
-    fn find_window(&self, id_or_title: &str) -> Result<usize, Error> {
-        let matches: Vec<usize> = (0..self.windows.len())
-            .filter(|index| {
-                let title = self.windows[*index].title;
-                window_id(title) == id_or_title || title.contains(id_or_title)
+    fn window_list(&self) -> Vec<WindowInfo> {
+        let front = self.windows.iter().rposition(|window| !window.minimized);
+        self.windows
+            .iter()
+            .enumerate()
+            .map(|(index, window)| WindowInfo {
+                id: window_id(window.title).to_owned(),
+                app: APP.to_owned(),
+                pid: PID,
+                title: window.title.to_owned(),
+                bounds: window.bounds,
+                focused: front == Some(index),
+                minimized: window.minimized,
             })
-            .collect();
-        match matches.as_slice() {
-            [] => Err(Error::new(
-                Code::NotFound,
-                format!("não achei a janela `{id_or_title}`"),
-            )),
-            [index] => Ok(*index),
-            several => Err(Error::new(
-                Code::Ambiguous,
-                format!(
-                    "`{id_or_title}` serve a mais de uma janela: {}",
-                    several
-                        .iter()
-                        .map(|index| self.windows[*index].title)
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                ),
-            )),
-        }
+            .collect()
     }
 
     fn matching(&self, scope: &Scope, selector: &str) -> Result<Vec<Element>, Error> {
@@ -519,8 +514,8 @@ impl Desktop for FakeDesktop {
                 name: "Simulado à esquerda".to_owned(),
                 area: LEFT_SCREEN,
                 primary: false,
-                capture_scale: self.capture_scale(),
-                ui_scale: self.capture_scale(),
+                capture_scale: LEFT_SCALE,
+                ui_scale: LEFT_SCALE,
             });
         }
         Ok(monitors)
@@ -529,7 +524,12 @@ impl Desktop for FakeDesktop {
     fn capture(&mut self, area: Rect) -> Result<Bitmap, Error> {
         self.permitted()?;
         self.tick();
-        let mut canvas = Canvas::new(area, self.capture_scale());
+        let scale = if self.is("two_monitors") && LEFT_SCREEN.contains(area.center()) {
+            LEFT_SCALE
+        } else {
+            self.capture_scale()
+        };
+        let mut canvas = Canvas::new(area, scale);
         canvas.fill(SCREEN, [38, 44, 54]);
         if self.is("two_monitors") {
             canvas.fill(LEFT_SCREEN, [54, 70, 60]);
@@ -677,36 +677,37 @@ impl Desktop for FakeDesktop {
         self.event("input: release");
     }
 
-    fn tree(&mut self, scope: &Scope, depth: usize, max_nodes: usize) -> Result<Node, Error> {
+    fn tree(
+        &mut self,
+        scope: &Scope,
+        selector: Option<&str>,
+        depth: usize,
+        max_nodes: usize,
+    ) -> Result<Vec<Node>, Error> {
         self.permitted()?;
         self.tick();
+        if let Some(selector) = selector {
+            let found = self.matching(scope, selector)?;
+            let left_out = found.len().saturating_sub(max_nodes);
+            let mut nodes: Vec<Node> = found.into_iter().take(max_nodes).map(node).collect();
+            if let Some(last) = nodes.last_mut().filter(|_| left_out > 0) {
+                last.cut = Some(left_out);
+            }
+            return Ok(nodes);
+        }
         let window = self.scoped(scope)?;
-        let limit = if depth == 0 {
-            0
-        } else {
-            max_nodes.saturating_sub(1)
-        };
-        let children = self
-            .elements(window)
-            .into_iter()
-            .take(limit)
-            .map(|element| Node {
-                role: element.role.to_owned(),
-                name: element.name,
-                value: element.value,
-                states: element.states.into_iter().map(str::to_owned).collect(),
-                bounds: element.area,
-                children: vec![],
-            })
-            .collect();
-        Ok(Node {
+        let mut children = self.elements(window);
+        let total = children.len();
+        children.truncate(if depth == 0 { 0 } else { max_nodes - 1 });
+        Ok(vec![Node {
             role: "window".to_owned(),
             name: window.title.to_owned(),
             value: String::new(),
             states: vec![],
             bounds: Some(window.bounds),
-            children,
-        })
+            cut: Some(total - children.len()).filter(|left_out| *left_out > 0),
+            children: children.into_iter().map(node).collect(),
+        }])
     }
 
     fn locate(&mut self, scope: &Scope, selector: &str) -> Result<Vec<Found>, Error> {
@@ -771,26 +772,12 @@ impl Desktop for FakeDesktop {
 
     fn windows(&mut self) -> Result<Vec<WindowInfo>, Error> {
         self.permitted()?;
-        let front = self.windows.iter().rposition(|window| !window.minimized);
-        Ok(self
-            .windows
-            .iter()
-            .enumerate()
-            .map(|(index, window)| WindowInfo {
-                id: window_id(window.title).to_owned(),
-                app: APP.to_owned(),
-                pid: PID,
-                title: window.title.to_owned(),
-                bounds: window.bounds,
-                focused: front == Some(index),
-                minimized: window.minimized,
-            })
-            .collect())
+        Ok(self.window_list())
     }
 
     fn window(&mut self, id_or_title: &str, action: WindowAction) -> Result<(), Error> {
         self.input()?;
-        let index = self.find_window(id_or_title)?;
+        let index = find_window(&self.window_list(), id_or_title)?;
         let mut window = self.windows.remove(index);
         match action {
             WindowAction::Close => return Ok(()),
@@ -878,6 +865,18 @@ fn main_window() -> Window {
         bounds: Rect::new(40.0, 40.0, 640.0, 480.0),
         minimized: false,
         before_maximize: None,
+    }
+}
+
+fn node(element: Element) -> Node {
+    Node {
+        role: element.role.to_owned(),
+        name: element.name,
+        value: element.value,
+        states: element.states.into_iter().map(str::to_owned).collect(),
+        bounds: element.area,
+        cut: None,
+        children: vec![],
     }
 }
 
@@ -1076,8 +1075,10 @@ mod tests {
         let mut desktop = desktop("scale2,two_monitors");
         let left = desktop.monitors().unwrap()[1].clone();
         let bitmap = desktop.capture(left.area).unwrap();
-        assert_eq!((bitmap.width, bitmap.height), (2048, 1536));
+        assert_eq!((bitmap.width, bitmap.height), (1024, 768));
         assert_eq!(&bitmap.rgba[..3], &[54, 70, 60]);
+        let main = desktop.capture(SCREEN).unwrap();
+        assert_eq!((main.width, main.height), (2560, 1600));
         assert!(FakeDesktop::new("inventado", Box::new(std::io::sink())).is_err());
     }
 }

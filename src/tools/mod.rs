@@ -4,7 +4,9 @@
 use serde_json::{Map, Value, json};
 
 use crate::dispatch::Ctx;
+use crate::domain::frame::Format;
 use crate::error::Error;
+use crate::platform::Scope;
 
 pub mod a11y;
 pub mod desktop;
@@ -46,6 +48,7 @@ pub struct Output {
 #[derive(Debug, Clone, Copy)]
 pub struct Shot {
     pub cursor: bool,
+    pub format: Format,
 }
 
 impl From<String> for Output {
@@ -55,7 +58,10 @@ impl From<String> for Output {
 }
 
 /// As que já funcionam; as outras respondem `not_implemented`.
-pub const READY: [&str; 4] = ["status", "screen", "click", "batch"];
+pub const READY: [&str; 12] = [
+    "status", "screen", "tree", "wait", "click", "move", "drag", "scroll", "type", "key",
+    "element", "batch",
+];
 
 pub static TOOLS: [Tool; 15] = [
     Tool {
@@ -350,10 +356,15 @@ pub fn run(ctx: &mut Ctx, tool: &Tool, args: &Args) -> Result<Output, Error> {
     match tool.name {
         "status" => status::status(ctx),
         "screen" => screen::screen(ctx, args),
-        "click" => input::click(ctx, args),
         "wait" => screen::wait(ctx, args),
-        "move" | "drag" | "scroll" | "type" | "key" => input::later(tool.name),
-        "tree" | "element" => a11y::later(tool.name),
+        "click" => input::click(ctx, args),
+        "move" => input::move_to(ctx, args),
+        "drag" => input::drag(ctx, args),
+        "scroll" => input::scroll(ctx, args),
+        "type" => input::type_text(ctx, args),
+        "key" => input::key(ctx, args),
+        "tree" => a11y::tree(ctx, args),
+        "element" => a11y::element(ctx, args),
         _ => desktop::later(tool.name),
     }
 }
@@ -410,6 +421,16 @@ impl Tool {
             "drag" => ["from", "to"]
                 .into_iter()
                 .try_for_each(|end| check_place(object(args, end), &format!("{end}."))),
+            "screen" => check_source(args),
+            "wait" => match text(args, "for") {
+                Some("text") => check_companion(args, "for", "text", "text"),
+                Some("ms") => check_companion(args, "for", "ms", "ms"),
+                Some(mode @ ("element" | "gone")) => check_companion(args, "for", mode, "target"),
+                _ => Ok(()),
+            },
+            "element" if text(args, "action") == Some("set_value") => {
+                check_companion(args, "action", "set_value", "value")
+            }
             _ => Ok(()),
         }
     }
@@ -440,6 +461,29 @@ fn check_place(args: &Args, path: &str) -> Result<(), Error> {
             "use {path}x e {path}y, ou só {path}target"
         ))),
     }
+}
+
+/// O que `screen` mostra vem de um lugar só.
+fn check_source(args: &Args) -> Result<(), Error> {
+    let sources = ["monitor", "window", "region"];
+    if sources
+        .iter()
+        .filter(|name| args.contains_key(**name))
+        .count()
+        > 1
+    {
+        return Err(Error::invalid("use só um: monitor, window ou region"));
+    }
+    Ok(())
+}
+
+fn check_companion(args: &Args, name: &str, value: &str, needed: &str) -> Result<(), Error> {
+    if args.contains_key(needed) {
+        return Ok(());
+    }
+    Err(Error::invalid(format!(
+        "`{name}` igual a `{value}` precisa de `{needed}`"
+    )))
 }
 
 fn check_object(schema: &Args, args: &Args, path: &str) -> Result<(), Error> {
@@ -532,6 +576,13 @@ pub fn list<'a>(args: &'a Args, name: &str) -> &'a [Value] {
         .map_or(&[], Vec::as_slice)
 }
 
+pub fn scope(args: &Args) -> Scope {
+    Scope {
+        app: text(args, "app").map(str::to_owned),
+        window: text(args, "window").map(str::to_owned),
+    }
+}
+
 /// Objeto vazio quando o argumento não veio.
 pub fn object<'a>(args: &'a Args, name: &str) -> &'a Args {
     args.get(name).and_then(Value::as_object).unwrap_or(empty())
@@ -567,6 +618,11 @@ mod tests {
                 json!({"from": {"x": 1, "y": 2}, "to": {"target": "slider"}}),
             ),
             ("windows", json!({"action": "list"})),
+            ("wait", json!({"for": "gone", "target": "button"})),
+            (
+                "element",
+                json!({"target": "slider", "action": "set_value", "value": "3"}),
+            ),
             (
                 "batch",
                 json!({"actions": [{"tool": "click", "args": {"x": 1, "y": 1}}]}),
@@ -591,6 +647,14 @@ mod tests {
             (
                 "clipboard",
                 json!({"action": "set", "text": "a", "screen": true}),
+            ),
+            ("screen", json!({"monitor": 0, "window": "Fixture"})),
+            ("wait", json!({"for": "text"})),
+            ("wait", json!({"for": "gone", "text": "a"})),
+            ("wait", json!({"for": "ms"})),
+            (
+                "element",
+                json!({"target": "slider", "action": "set_value"}),
             ),
             ("batch", json!({"actions": []})),
             (
