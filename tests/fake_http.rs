@@ -78,6 +78,35 @@ fn a_click_only_works_on_the_view_of_who_sent_it() {
 }
 
 #[test]
+fn a_view_told_by_a_failed_batch_is_never_reused() {
+    let web = Web::fake("");
+    assert_eq!(view(&web.call("screen", json!({})).0), 1);
+    let (text, failed) = web.call(
+        "batch",
+        json!({"view": 1, "screen": false, "actions": [
+            {"tool": "screen", "args": {"window": "deskgrip Fixture"}},
+            {"tool": "tree", "args": {"selector": "button"}},
+            {"tool": "element", "args": {"target": "button[name='Nenhum']", "action": "press"}}
+        ]}),
+    );
+    assert!(failed && text.contains("1. screen: vista 2 · "), "{text}");
+    assert!(text.contains("3. element: not_found: "), "{text}");
+    let before = web.home.events();
+
+    // Os pixels da vista 1 venceram no lote, embora ele tenha falhado.
+    let region = json!({"x": 600, "y": 400, "width": 300, "height": 300});
+    let (text, failed) = web.call("screen", json!({"region": region, "view": 1}));
+    assert!(failed && text.starts_with("invalid_argument: "), "{text}");
+    let (text, failed) = web.call("screen", json!({"region": region, "view": 2}));
+    assert!(!failed && view(&text) == 3, "{text}");
+
+    let (text, failed) = web.call("click", json!({"x": 250, "y": 58, "view": 2}));
+    assert!(failed && text.starts_with("invalid_argument: "), "{text}");
+    assert_eq!(web.home.events(), before);
+    assert!(web.home.clicks().is_empty());
+}
+
+#[test]
 fn a_bad_address_or_a_busy_port_ends_with_a_clear_error() {
     let web = Web::fake("");
     let busy = format!("127.0.0.1:{}", web.port);

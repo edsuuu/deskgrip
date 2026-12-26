@@ -74,6 +74,8 @@ pub struct Ctx {
     pub options: Options,
     view: Option<View>,
     view_id: u64,
+    /// O maior número já dado: um número nunca nomeia duas vistas.
+    last_view_id: u64,
     /// A última imagem enviada, reduzida; some quando algo age ou a vista muda.
     seen: Option<Bitmap>,
     cancelled: Box<dyn Fn() -> bool + Send>,
@@ -111,7 +113,8 @@ impl Ctx {
 
     pub fn set_view(&mut self, view: View) {
         self.view = Some(view);
-        self.view_id += 1;
+        self.last_view_id += 1;
+        self.view_id = self.last_view_id;
         self.seen = None;
     }
 
@@ -357,6 +360,7 @@ impl Dispatcher {
                 options,
                 view: None,
                 view_id: 0,
+                last_view_id: 0,
                 seen: None,
                 cancelled: Box::new(|| false),
             },
@@ -387,15 +391,19 @@ impl Dispatcher {
                 overlay::show();
                 Err(Error::new(Code::Platform, "erro inesperado na biblioteca"))
             });
+        // Num erro ou num cancelamento, o cliente não soube da vista nova: os pixels que ele
+        // tem são os da vista de antes. O lote que falha responde com texto, e nele a disse.
+        if result.is_err() || (self.ctx.cancelled)() {
+            if self.ctx.view_id != before.1 {
+                self.ctx.seen = None;
+            }
+            (self.ctx.view, self.ctx.view_id) = before;
+        }
         let reply = result.unwrap_or_else(|error| Reply {
             text: error.to_string(),
             image: None,
             failed: Some(error.code),
         });
-        // Sem imagem nova, os pixels que o cliente tem continuam sendo os da vista de antes.
-        if reply.failed.is_some() && reply.image.is_none() {
-            (self.ctx.view, self.ctx.view_id) = before;
-        }
         let outcome = Outcome {
             code: reply.failed,
             chars: reply.text.chars().count(),

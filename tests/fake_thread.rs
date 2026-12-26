@@ -243,6 +243,60 @@ fn a_screen_inside_a_batch_changes_the_view_of_the_next_steps() {
 }
 
 #[test]
+fn a_failed_batch_keeps_the_view_it_told() {
+    let server = Server::fake("", &[]);
+    server.call("screen", json!({}));
+    let answer = server.call(
+        "batch",
+        json!({"screen": false, "actions": [
+            {"tool": "screen", "args": {"window": "deskgrip Fixture"}},
+            {"tool": "click", "args": {"target": "button[name='Nenhum']"}}
+        ]}),
+    );
+    assert!(
+        answer.failed && answer.text.contains("1. screen: vista 2 · "),
+        "{}",
+        answer.text
+    );
+    // O centro de `Somar` na imagem da janela, que começa em 40,40.
+    let click = server.call("click", quiet(SOMAR.0 - 40, SOMAR.1 - 40));
+    assert!(!click.failed, "{}", click.text);
+    assert_eq!(server.home.events(), ["fixture: click Somar left 1"]);
+}
+
+#[test]
+fn a_cancelled_batch_gives_the_view_back_but_not_its_number() {
+    let mut raw = Raw::initialized("");
+    raw.call(1, "screen", json!({}));
+    raw.read();
+    raw.call(
+        2,
+        "batch",
+        json!({"actions": [
+            {"tool": "screen", "args": {"window": "deskgrip Fixture"}},
+            {"tool": "click", "args": {"target": "button[name='Somar']"}},
+            {"tool": "wait", "args": {"for": "ms", "ms": 20_000}}
+        ]}),
+    );
+    while raw.home.clicks().is_empty() {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    raw.send(&json!({
+        "jsonrpc": "2.0",
+        "method": "notifications/cancelled",
+        "params": {"requestId": 2}
+    }));
+    // Quem cancelou não leu a resposta: os pixels dele são os da vista 1.
+    raw.call(3, "click", quiet(SOMAR.0, SOMAR.1));
+    assert_eq!(raw.read()["result"]["isError"], false);
+    assert_eq!(raw.home.events(), ["fixture: click Somar left 1"; 2]);
+    raw.call(4, "screen", json!({}));
+    let answer = raw.read();
+    let text = answer["result"]["content"][0]["text"].as_str().unwrap();
+    assert!(text.starts_with("vista 3 · "), "{text}");
+}
+
+#[test]
 fn a_stale_view_is_refused_without_clicking() {
     let server = Server::fake("", &[]);
     server.call("screen", json!({}));
