@@ -8,12 +8,13 @@ use crate::domain::view::Point;
 use crate::platform::Chord;
 use crate::stop::Stop;
 
-/// Se o `real_overlay` já provou, neste sistema, que o clique atravessa a janela.
-const CLICK_THROUGH: bool = false;
+/// Os sistemas em que o `real_overlay` já provou que o clique atravessa a janela. A
+/// execução de cada um está em `docs/decisoes.md`.
+const CLICK_THROUGH: bool = cfg!(windows);
 /// Da janela chegar ao lugar até ela aparecer ali na tela.
 const COMPOSE: Duration = Duration::from_millis(40);
 /// Quanto esperar a janela além do tempo do deslize.
-const PATIENCE: Duration = Duration::from_millis(250);
+const PATIENCE: Duration = Duration::from_millis(500);
 
 pub struct Setup {
     pub stop: Stop,
@@ -206,6 +207,8 @@ mod window {
         x: -10_000.0,
         y: -10_000.0,
     };
+    /// Do primeiro quadro até a janela existir para o gerenciador de janelas.
+    const OPENING: Duration = Duration::from_millis(300);
     const SHOT_AT: Point = Point { x: 200.0, y: 200.0 };
 
     static CONTEXT: OnceLock<egui::Context> = OnceLock::new();
@@ -227,7 +230,6 @@ mod window {
                     eprintln!("deskgrip: sem a tecla de emergência: {reason}");
                 }
                 change(|state| {
-                    state.window = Ok(());
                     state.key = key
                         .as_ref()
                         .map(|_| setup.stop_key.to_string())
@@ -253,6 +255,13 @@ mod window {
                 options(cursor.marker),
                 Box::new(|creation| {
                     let _ = CONTEXT.set(creation.egui_ctx.clone());
+                    #[cfg(windows)]
+                    if let Some(window) = creation.winit_window() {
+                        use winit::platform::windows::WindowExtWindows;
+
+                        window.set_undecorated_shadow(false);
+                        window.set_border_color(None);
+                    }
                     opened(&mut cursor);
                     Ok(Box::new(cursor))
                 }),
@@ -351,6 +360,11 @@ mod window {
         to: Option<Point>,
         started: Instant,
         corner: Option<Pos2>,
+        /// O pedido de mudar de lugar saiu neste quadro: o sistema só o recebe no
+        /// seguinte.
+        moved: bool,
+        wanted: Place,
+        first_frame: Option<Instant>,
         arrow: Option<(f32, TextureHandle)>,
         /// O atalho some quando ele é solto da memória.
         hotkeys: Option<GlobalHotKeyManager>,
@@ -368,6 +382,9 @@ mod window {
                 to: None,
                 started: Instant::now(),
                 corner: None,
+                moved: false,
+                wanted: super::NOWHERE,
+                first_frame: None,
                 arrow: None,
                 hotkeys: None,
                 shot: None,
@@ -385,6 +402,19 @@ mod window {
                 }
                 (_, to) => to,
             };
+        }
+
+        /// Avisa quem espera que a janela parou onde pediram.
+        fn settle(&self) {
+            if self.moved || self.tip != self.to {
+                return;
+            }
+            let mut state = state();
+            if state.drawn != self.wanted || state.since.is_none() {
+                state.drawn = self.wanted;
+                state.since = Some(Instant::now());
+                super::CHANGED.notify_all();
+            }
         }
 
         /// Refeita só quando a escala do monitor muda.
@@ -409,10 +439,12 @@ mod window {
     impl eframe::App for Cursor {
         /// Também roda com a janela fora da tela.
         fn logic(&mut self, context: &egui::Context, _frame: &mut eframe::Frame) {
-            let (wanted, quit) = {
+            let (wanted, quit, is_open) = {
                 let state = state();
-                (state.wanted, state.quit)
+                (state.wanted, state.quit, state.window.is_ok())
             };
+            // Quem clica ainda não a esconde: até lá ela fica longe.
+            let wanted = if is_open { wanted } else { super::NOWHERE };
             if quit {
                 context.send_viewport_cmd(ViewportCommand::Close);
                 return;
@@ -426,19 +458,24 @@ mod window {
                 self.capture_scale
             };
             let corner = corner(self.tip.unwrap_or(AWAY), pixels_per_point, capture_scale);
-            if self.corner != Some(corner) {
+            self.moved = self.corner != Some(corner);
+            if self.moved {
                 self.corner = Some(corner);
                 context.send_viewport_cmd(ViewportCommand::OuterPosition(corner));
             }
-            if self.tip != self.to {
+            if self.moved || self.tip != self.to {
                 context.request_repaint();
-                return;
             }
-            let mut state = state();
-            if state.drawn != wanted || state.since.is_none() {
-                state.drawn = wanted;
-                state.since = Some(Instant::now());
-                super::CHANGED.notify_all();
+            self.wanted = wanted;
+            // Fora da tela o sistema pode nem pedir desenho.
+            if self.to.is_none() {
+                self.settle();
+            }
+            if let Some(first) = self.first_frame.filter(|_| !is_open) {
+                match OPENING.checked_sub(first.elapsed()) {
+                    Some(left) => context.request_repaint_after(left),
+                    None => change(|state| state.window = Ok(())),
+                }
             }
         }
 
@@ -453,6 +490,11 @@ mod window {
                 let arrow = self.arrow(ui.ctx());
                 let whole = Rect::from_min_max(Pos2::ZERO, pos2(1.0, 1.0));
                 ui.painter().image(arrow, area, whole, Color32::WHITE);
+            }
+            self.settle();
+            if self.first_frame.is_none() {
+                self.first_frame = Some(Instant::now());
+                ui.ctx().request_repaint_after(OPENING);
             }
             if let Some(path) = self.shot.take() {
                 ui.ctx().request_screenshot(move |image| {

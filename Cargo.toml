@@ -58,6 +58,8 @@ windows = { version = "=0.101.0", features = [
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
 ] }
+# Só para tirar a borda que o sistema desenha em volta da janela do cursor.
+winit = { version = "=0.30.13", default-features = false, optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 x11rb = { version = "=0.14.0", features = ["randr", "resource_manager", "xtest"] }
