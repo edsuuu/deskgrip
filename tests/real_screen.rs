@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 use common::{Fixture, Server, Shown, require_a_test_machine};
 use image::RgbImage;
 use serde_json::{Value, json};
+use xa11y::AppExt;
 
 const TITLE: &str = "deskgrip Fixture";
 
@@ -26,6 +27,18 @@ fn screen(server: &Server, args: Value) -> (Shown, RgbImage) {
         (shown.width, shown.height)
     );
     (shown, image)
+}
+
+/// A primeira leitura das janelas demora 20 s no executor do Windows: mostra em quem.
+fn print_how_long_each_app_takes() {
+    let started = Instant::now();
+    let apps = xa11y::App::list().unwrap();
+    println!("lista de aplicativos: {:?}", started.elapsed());
+    for app in apps {
+        let started = Instant::now();
+        let count = app.windows().map(|windows| windows.len());
+        println!("{}: {count:?} janelas em {:?}", app.name, started.elapsed());
+    }
 }
 
 #[test]
@@ -64,6 +77,9 @@ fn integrado_a_window_becomes_the_view() {
     require_a_test_machine();
     let server = Server::real();
     let fixture = Fixture::open();
+    if cfg!(windows) {
+        print_how_long_each_app_takes();
+    }
     let (shown, image) = screen(&server, json!({"window": TITLE, "cursor": false}));
     for name in ["Alvo NO", "Alvo NE", "Alvo SO", "Alvo SE", "Alvo C"] {
         let (x, y) = shown.pixel(fixture.rect(name));
