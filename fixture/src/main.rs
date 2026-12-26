@@ -222,7 +222,10 @@ impl Fixture {
             .with_position([760.0, 120.0]);
         let is_closed =
             ctx.show_viewport_immediate(ViewportId::from_hash_of("segunda"), builder, |ui, _| {
-                egui::Frame::central_panel(ui.style()).show(ui, |ui| ui.label("Segunda"));
+                egui::Frame::central_panel(ui.style()).show(ui, |ui| {
+                    ui.set_min_size(ui.available_size());
+                    ui.label("Segunda");
+                });
                 ui.input(|input| input.viewport().close_requested())
             });
         self.second_window = !is_closed;

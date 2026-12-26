@@ -8,7 +8,7 @@
   {"tool": "scroll", "args": {"target": "[name='Item 3']", "dy": 6}},
   {"tool": "click", "args": {"target": "button[name='Mostrar depois']"}},
   {"tool": "wait", "args": {"for": "text", "text": "Cheguei"}},
-  {"tool": "click", "args": {"target": "button[name='Segunda janela']"}},
+  {"tool": "click", "args": {"target": "button[name='Segunda janela']", "settle_ms": 1000}},
   {"tool": "windows", "args": {"action": "move", "window": "Fixture 2", "x": 660, "y": 0}},
   {"tool": "screen", "args": {"window": "Fixture 2"}},
   {"tool": "click", "args": {"x": 80, "y": 90}},
