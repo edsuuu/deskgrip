@@ -15,18 +15,18 @@ pub fn read() -> Session {
         capabilities: TOOLS
             .iter()
             .map(|tool| {
-                let note = if tool.name != "status" && display == Display::None {
-                    "esta sessão não tem tela"
-                } else {
-                    ""
+                let (support, note) = match (tool.name, display) {
+                    ("status", _) => (Support::Ok, ""),
+                    (_, Display::None) => (Support::Unavailable, "esta sessão não tem tela"),
+                    ("type", Display::Wayland) => (
+                        Support::Partial,
+                        "só o que o layout ativo tem; para o resto, `element` com `set_value`",
+                    ),
+                    _ => (Support::Ok, ""),
                 };
                 Capability {
                     tool: tool.name,
-                    support: if note.is_empty() {
-                        Support::Ok
-                    } else {
-                        Support::Unavailable
-                    },
+                    support,
                     note: note.to_owned(),
                 }
             })

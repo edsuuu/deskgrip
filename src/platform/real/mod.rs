@@ -21,6 +21,16 @@ pub struct RealDesktop {
     input: Option<xa11y::InputSim>,
     /// A última posição enviada: é a única que há no Wayland.
     last_sent: Option<Point>,
+    /// O botão apertado por `button_down`.
+    down: Option<Button>,
+    /// Um clique ou atalho com modificadoras começou e não terminou bem.
+    holding: bool,
+    /// A tela inteira no Wayland, que só se conhece capturando.
+    #[cfg_attr(
+        not(target_os = "linux"),
+        expect(dead_code, reason = "só o Wayland usa")
+    )]
+    wayland_area: Option<Rect>,
 }
 
 impl RealDesktop {
@@ -36,7 +46,7 @@ impl Desktop for RealDesktop {
     }
 
     fn monitors(&mut self) -> Result<Vec<Monitor>, Error> {
-        monitors::list()
+        monitors::list(self)
     }
 
     fn capture(&mut self, area: Rect) -> Result<Bitmap, Error> {
@@ -61,45 +71,51 @@ impl Desktop for RealDesktop {
         input::click(self, at, button, count, held)
     }
 
-    fn button_down(&mut self, _button: Button) -> Result<(), Error> {
-        Err(Error::not_implemented("apertar o botão"))
+    fn button_down(&mut self, button: Button) -> Result<(), Error> {
+        input::button_down(self, button)
     }
 
-    fn button_up(&mut self, _button: Button) -> Result<(), Error> {
-        Err(Error::not_implemented("soltar o botão"))
+    fn button_up(&mut self, button: Button) -> Result<(), Error> {
+        input::button_up(self, button)
     }
 
-    fn scroll(&mut self, _at: Point, _dx: f64, _dy: f64) -> Result<(), Error> {
-        Err(Error::not_implemented("rolar"))
+    fn scroll(&mut self, at: Point, dx: f64, dy: f64) -> Result<(), Error> {
+        input::scroll(self, at, dx, dy)
     }
 
-    fn type_text(&mut self, _text: &str) -> Result<(), Error> {
-        Err(Error::not_implemented("digitar"))
+    fn type_text(&mut self, text: &str) -> Result<(), Error> {
+        input::type_text(self, text)
     }
 
-    fn key(&mut self, _chord: &Chord) -> Result<(), Error> {
-        Err(Error::not_implemented("o atalho"))
+    fn key(&mut self, chord: &Chord) -> Result<(), Error> {
+        input::key(self, chord)
     }
 
-    /// O clique da `xa11y` já solta o que aperta, inclusive quando falha; nada
-    /// mais fica apertado até `button_down` e `key` existirem.
-    fn release_all(&mut self) {}
-
-    fn tree(&mut self, _scope: &Scope, _depth: usize, _max_nodes: usize) -> Result<Node, Error> {
-        tree::read()
+    fn release_all(&mut self) {
+        input::release_all(self);
     }
 
-    fn locate(&mut self, _scope: &Scope, _selector: &str) -> Result<Vec<Found>, Error> {
-        element::locate()
+    fn tree(
+        &mut self,
+        scope: &Scope,
+        selector: Option<&str>,
+        depth: usize,
+        max_nodes: usize,
+    ) -> Result<Vec<Node>, Error> {
+        tree::read(scope, selector, depth, max_nodes)
+    }
+
+    fn locate(&mut self, scope: &Scope, selector: &str) -> Result<Vec<Found>, Error> {
+        element::locate(scope, selector)
     }
 
     fn perform(
         &mut self,
-        _scope: &Scope,
-        _selector: &str,
-        _action: ElementAction,
+        scope: &Scope,
+        selector: &str,
+        action: ElementAction,
     ) -> Result<(), Error> {
-        element::perform()
+        element::perform(scope, selector, action)
     }
 
     fn windows(&mut self) -> Result<Vec<WindowInfo>, Error> {
@@ -129,6 +145,15 @@ impl Desktop for RealDesktop {
     fn set_clipboard_text(&mut self, _text: &str) -> Result<(), Error> {
         clipboard::write()
     }
+}
+
+fn rect(bounds: xa11y::Rect) -> Rect {
+    Rect::new(
+        f64::from(bounds.x),
+        f64::from(bounds.y),
+        f64::from(bounds.width),
+        f64::from(bounds.height),
+    )
 }
 
 /// O erro da biblioteca no código do contrato, com o texto dela na mensagem.
