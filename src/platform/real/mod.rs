@@ -14,6 +14,8 @@ mod input;
 mod monitors;
 mod session;
 mod tree;
+#[cfg(target_os = "linux")]
+mod wayland;
 #[cfg(windows)]
 mod win32;
 mod windows;
@@ -29,7 +31,7 @@ pub struct RealDesktop {
     down: Option<Button>,
     /// Um clique ou atalho com modificadoras começou e não terminou bem.
     holding: bool,
-    /// A tela inteira no Wayland, que só se conhece capturando.
+    /// A tela inteira no Wayland, lida uma vez.
     #[cfg_attr(
         not(target_os = "linux"),
         expect(dead_code, reason = "só o Wayland usa")

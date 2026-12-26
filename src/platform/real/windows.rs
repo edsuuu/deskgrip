@@ -215,18 +215,22 @@ pub fn native_windows(on_screen: bool) -> Vec<Native> {
 }
 
 /// Há programas que publicam a janela sem nome na árvore; no X11 o título está
-/// na própria janela.
+/// na própria janela, e no Sway ele sabe.
 #[cfg(target_os = "linux")]
 fn complete(windows: &mut [Open]) {
     use super::session;
     use crate::platform::Display;
 
     let is_nameless = |window: &Open| window.info.title.is_empty();
-    if session::display() != Display::X11 || !windows.iter().any(is_nameless) {
+    if !windows.iter().any(is_nameless) {
         return;
     }
     // Sem a lista do gerenciador de janelas, a janela só fica sem título.
-    let titles = x11_titles().unwrap_or_default();
+    let titles = match session::display() {
+        Display::X11 => x11_titles().unwrap_or_default(),
+        Display::Wayland => super::wayland::sway_titles().unwrap_or_default(),
+        _ => return,
+    };
     for window in windows.iter_mut().filter(|window| is_nameless(window)) {
         let center = window.info.bounds.center();
         let distance = |area: &Rect| {

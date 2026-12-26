@@ -147,11 +147,11 @@ A tabela de cima diz o que o código faz. Esta diz o que rodou de verdade, contr
 |---|---|---|---|---|
 | Ver a tela e esperar | [provada](https://github.com/edsuuu/deskgrip/actions/runs/51913383338) | [provada](https://github.com/edsuuu/deskgrip/actions/runs/51913383338) | [provada](https://github.com/edsuuu/deskgrip/actions/runs/51913383338) | não testado |
 | Mouse e teclado | [provada](https://github.com/edsuuu/deskgrip/actions/runs/51913383338) | [provada](https://github.com/edsuuu/deskgrip/actions/runs/51913383338) | [provada](https://github.com/edsuuu/deskgrip/actions/runs/51913383338) | não testado |
-| Árvore e elemento pelo nome | [provada](https://github.com/edsuuu/deskgrip/actions/runs/51913383338) | [provada](https://github.com/edsuuu/deskgrip/actions/runs/51913383338) | [provada](https://github.com/edsuuu/deskgrip/actions/runs/51913383338) | não testado |
+| Árvore e elemento pelo nome | [provada](https://github.com/edsuuu/deskgrip/actions/runs/51913383338) | [provada](https://github.com/edsuuu/deskgrip/actions/runs/51913383338) | [provada](https://github.com/edsuuu/deskgrip/actions/runs/51913383338) | [só ler e apertar, no Sway](https://github.com/edsuuu/deskgrip/actions/runs/51991500214) |
 | Janelas, aplicativos e área de transferência | [provada](https://github.com/edsuuu/deskgrip/actions/runs/51913383338) | [provada](https://github.com/edsuuu/deskgrip/actions/runs/51913383338) | [provada](https://github.com/edsuuu/deskgrip/actions/runs/51913383338) | não testado |
 | Cursor na tela e tecla de emergência | [provada](https://github.com/edsuuu/deskgrip/actions/runs/51913383338) | [provada](https://github.com/edsuuu/deskgrip/actions/runs/51913383338) | [provada](https://github.com/edsuuu/deskgrip/actions/runs/51913383338) | não há |
 
-Tudo na mesma execução, do commit `4f4f7f0`, com o executável de `release`. O X11 foi o do Xvfb com o Openbox, sem compositor. No Wayland, uma sessão do Sway sem tela foi tentada e o portal de captura dela não respondeu; o motivo está em [docs/decisoes.md](docs/decisoes.md).
+Os três primeiros sistemas na mesma execução, do commit `4f4f7f0`, com o executável de `release`. O X11 foi o do Xvfb com o Openbox, sem compositor. No Wayland, numa sessão do Sway sem tela, rodou só um teste, sem captura, mouse nem teclado; o motivo está em [docs/decisoes.md](docs/decisoes.md).
 
 ## Limites conhecidos
 
