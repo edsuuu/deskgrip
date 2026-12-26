@@ -159,7 +159,7 @@ Tudo na mesma execução, do commit `4f4f7f0`, com o executável de `release`. O
 - **No Wayland, `type` só escreve o que o layout ativo tem**, e a captura passa pelo disco: o portal grava um PNG da tela inteira na sua pasta de imagens, que é lido e apagado em seguida. Se a remoção falhar, a imagem fica lá.
 - **No macOS, dois servidores abertos** podem travar a captura um do outro. A chamada volta `timeout` depois de 10 s.
 - **`clipboard` só trata texto.**
-- **Uma linha de `scroll` não rola igual em todo lugar.** Na janela de teste, 6 linhas andaram 3 itens no macOS, 10 no Windows e 20 no X11: quem decide é o sistema e o programa. Confira na imagem que volta.
+- **Uma linha de `scroll` não rola igual em todo lugar.** Na janela de teste, 6 linhas andaram 2 ou 3 itens no macOS, 10 no Windows e 20 no X11: quem decide é o sistema e o programa. Confira na imagem que volta.
 - **O executável não é assinado**: o Gatekeeper e o SmartScreen avisam.
 - Lista completa do que falta provar, critério por critério, em [docs/validacao.md](docs/validacao.md).
 
