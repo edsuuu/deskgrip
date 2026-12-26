@@ -4,6 +4,7 @@ use crate::domain::view::{Rect, View};
 
 /// Nome e valor maiores que isto são cortados, em caracteres.
 const MAX_TEXT: usize = 200;
+pub const UNKNOWN_PLACE: &str = "lugar desconhecido";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Node {
@@ -18,8 +19,12 @@ pub struct Node {
     pub children: Vec<Node>,
 }
 
-/// O retângulo na vista, ou o aviso de que ele não aparece nela.
-pub fn place(bounds: Option<Rect>, view: &View) -> String {
+/// O retângulo na vista, ou o aviso de que ele não aparece nela. Sem retângulo, só
+/// está fora com certeza o que o programa diz que não mostra.
+pub fn place(bounds: Option<Rect>, is_offscreen: bool, view: &View) -> String {
+    if bounds.is_none() && !is_offscreen {
+        return UNKNOWN_PLACE.to_owned();
+    }
     bounds
         .and_then(|bounds| view.rect_to_image(bounds))
         .map_or_else(
@@ -70,7 +75,8 @@ fn write_node(
     if !node.states.is_empty() {
         line.push_str(&format!(" [{}]", node.states.join(", ")));
     }
-    line.push_str(&format!(" {}", place(node.bounds, view)));
+    let is_offscreen = node.states.iter().any(|state| state == "offscreen");
+    line.push_str(&format!(" {}", place(node.bounds, is_offscreen, view)));
     if let Some(left_out) = node.cut {
         line.push_str(" …");
         cut.push(left_out);
@@ -147,7 +153,7 @@ mod tests {
             "window \"Notas\" @0,0 400x200\n  \
              text_field \"Corpo\" = duas linhas [focused, expanded] @20,10 50x20\n  \
              button \"Longe\" fora da vista\n  \
-             button \"Sem lugar\" fora da vista"
+             button \"Sem lugar\" lugar desconhecido"
         );
     }
 
@@ -161,7 +167,7 @@ mod tests {
             }],
             &view,
         );
-        assert!(text.contains("a… (+5)\" fora da vista …\n"), "{text}");
+        assert!(text.contains("a… (+5)\" lugar desconhecido …\n"), "{text}");
         assert!(
             text.contains("corte: 1 elementos aqui e pelo menos 7 de fora"),
             "{text}"

@@ -144,14 +144,15 @@ pub struct Node {
     pub bounds: Option<Rect>, pub children: Vec<Node>,
     pub cut: Option<usize>,             // quantos filhos ficaram de fora; Some(0): há mais, sem conta
 }
-pub struct Found { pub role: String, pub name: String, pub bounds: Option<Rect> }
+pub struct Found { pub role: String, pub name: String, pub bounds: Option<Rect>, pub is_offscreen: bool }
 
 pub enum Button { Left, Right, Middle }
 pub struct Chord { pub held: Vec<String>, pub key: String }   // nomes normalizados por domain/keys.rs
 pub enum ElementAction { Press, Focus, SetValue(String), Toggle, Expand, Collapse, Select, ShowMenu, ScrollIntoView }
 pub enum WindowAction { Focus, Move(Point), Resize(Size), Minimize, Maximize, Restore, Close }
 pub struct WindowInfo { pub id: String, pub app: String, pub pid: u32, pub title: String,
-                        pub bounds: Rect, pub focused: bool, pub minimized: bool }
+                        pub bounds: Option<Rect>,   // None: não dá para saber onde está
+                        pub focused: bool, pub minimized: bool }
 pub struct AppInfo { pub name: String, pub pid: u32, pub foreground: bool }
 
 pub trait Desktop: Send {
@@ -285,6 +286,7 @@ Ambiente: `DESKGRIP_HOME` (pasta de estado), `DESKGRIP_KEY` (chave do HTTP), `DE
 | `slow` | Cada chamada de entrada demora 10 ms, para a parada cair no meio de `type`, `drag` e `key` com `repeat` |
 | `drift` | O ponteiro lido fica 10 pontos longe do último enviado, como se a pessoa tivesse mexido o mouse |
 | `uslayout` | `type_text` devolve `unsupported` para o que não é ASCII, como o Wayland com layout US |
+| `unplaced` | Janela e controles sem retângulo, como no Sway quando não dá para saber o lugar |
 | `headless` | Sessão sem tela: `status` responde e o resto devolve `unsupported` |
 
 Pasta de estado: `~/Library/Application Support/deskgrip` no macOS, `%LOCALAPPDATA%\deskgrip` no Windows, `$XDG_STATE_HOME/deskgrip` (ou `~/.local/state/deskgrip`) no Linux. Criada com permissão 0700 no Unix. Guarda `actions.jsonl`, `STOP` e `http.key`.

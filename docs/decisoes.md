@@ -397,3 +397,14 @@ A `tree` do job mostrava a janela em `0,25` e "Contagem" em `40,16`, acima dela.
 | O job `wayland` perdeu o `continue-on-error` | Ele passa, e agora reprova a execução: com a falha posta de propósito, a [51995606650](https://github.com/edsuuu/deskgrip/actions/runs/51995606650) saiu vermelha só por ele |
 
 O clique de mouse não roda nesse executor: `/dev/uinput` é só do administrador, e a permissão não se concede por script. No lugar dele, o teste recorta a tela com o `grim` onde a `tree` diz que está o "Alvo C" e confere que o laranja começa exatamente ali. Sem a correção o mesmo teste falha, com "Contagem" em `40,16` fora da janela (no log da [51995012190](https://github.com/edsuuu/deskgrip/actions/runs/51995012190), uma sonda que só registra e por isso aparece verde). Prova com tudo verde: [51997534278](https://github.com/edsuuu/deskgrip/actions/runs/51997534278).
+
+## 26/12/2026, lugar desconhecido não é fora da vista
+
+| Decisão | Por quê |
+|---|---|
+| Sem retângulo, a `tree` diz `lugar desconhecido` | Dizia `fora da vista`, e o cliente rolava a tela ou pedia outra imagem à toa. O formato da linha não muda, e `fora da vista` continua para o que está fora da imagem |
+| Sem retângulo, mas com `[offscreen]`, segue `fora da vista` | É o caso do item rolado para fora: aí rolar resolve |
+| `WindowInfo.bounds` virou `Option` | Janela sem lugar conhecido saía como `@0,0 0x0`, e `screen` respondia que ela estava fora dos monitores. No Sway isso acontece com duas janelas do mesmo programa com título e tamanho iguais |
+| `screen` com essa janela responde `unsupported`, e não `not_found` | A janela existe. É o mesmo código do `click` com `target` em elemento sem posição |
+
+No Sway de verdade, com a janela de teste abrindo a segunda com o mesmo título e tamanho: execução [52002061680](https://github.com/edsuuu/deskgrip/actions/runs/52002061680), com os três sistemas e o `wayland` verdes. Ali a janela também sai sem título, porque o Sway não diz qual das duas é: ela se acha pelo id que `windows` mostra.

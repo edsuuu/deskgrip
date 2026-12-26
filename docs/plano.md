@@ -211,7 +211,7 @@ Esperado: os seis primeiros verdes. `fake_thread` cobre os dois ciclos do protoc
 
 **Entrega:**
 - `tree.rs`: foto da árvore pela `xa11y`, no escopo pedido (aplicativo, janela, ou a janela em foco), com limite de profundidade e de nós. Cenário 13. Os limites e os nomes dos argumentos tomam como referência o servidor MCP da própria `xa11y` (`src/mcp/tools.rs` da 0.17.0, MIT); o que for copiado de lá entra no `NOTICE`.
-- `outline.rs`: `vista N` na primeira linha; `papel "nome" = valor [estados] @x,y LxA`, retângulo convertido para pixels da vista, `fora da vista` quando for o caso, aviso de corte com a contagem.
+- `outline.rs`: `vista N` na primeira linha; `papel "nome" = valor [estados] @x,y LxA`, retângulo convertido para pixels da vista, `fora da vista` ou `lugar desconhecido` quando for o caso, aviso de corte com a contagem.
 - `element.rs`: `locate` e `perform` com as nove ações; erro da `xa11y` traduzido (`not_found`, `ambiguous` com candidatos, `unsupported`). Cenário 12.
 - Conferir de saída a aposta da arquitetura: a árvore do AccessKit da janela de teste aparece para a `xa11y`. Se não aparecer num sistema, registrar em `docs/decisoes.md` e propor a saída.
 

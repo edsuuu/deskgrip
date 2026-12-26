@@ -104,6 +104,7 @@ pub fn locate(scope: &Scope, selector: &str) -> Result<Vec<Found>, Error> {
             bounds: (element.states.hidden_reason != Some(HiddenReason::ScrolledOut))
                 .then(|| placer.bounds(&element, placer.spot(&element)))
                 .flatten(),
+            is_offscreen: !element.states.visible,
         })
         .collect())
 }

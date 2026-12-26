@@ -102,9 +102,7 @@ pub fn open() -> Result<Vec<Open>, Error> {
                     app: app.name.clone(),
                     pid,
                     title: element.name.clone().unwrap_or_default(),
-                    bounds: placer
-                        .bounds(&element, placer.spot(&element))
-                        .unwrap_or(Rect::new(0.0, 0.0, 0.0, 0.0)),
+                    bounds: placer.bounds(&element, placer.spot(&element)),
                     focused: app.is_foreground() && element.states.active,
                     minimized: element.states.minimized == Some(true),
                 },
@@ -129,7 +127,7 @@ fn complete(windows: &mut [Open]) {
     for window in windows.iter_mut() {
         let info = &mut window.info;
         let same = |other: &Native| {
-            other.pid == info.pid && other.layer == 0 && is_at(&info.bounds, &other.area)
+            other.pid == info.pid && other.layer == 0 && is_at(info.bounds, &other.area)
         };
         if let Some(index) = native.iter().position(same) {
             info.id = format!("{}:{}", info.pid, native.remove(index).number);
@@ -142,13 +140,13 @@ fn complete(windows: &mut [Open]) {
         return;
     };
     for window in windows {
-        window.info.focused = window.info.pid == pid && is_at(&window.info.bounds, &area);
+        window.info.focused = window.info.pid == pid && is_at(window.info.bounds, &area);
     }
 }
 
 #[cfg(target_os = "macos")]
-fn is_at(one: &Rect, other: &Rect) -> bool {
-    (one.x - other.x).abs() < 1.0 && (one.y - other.y).abs() < 1.0
+fn is_at(one: Option<Rect>, other: &Rect) -> bool {
+    one.is_some_and(|one| (one.x - other.x).abs() < 1.0 && (one.y - other.y).abs() < 1.0)
 }
 
 /// O processo e o retângulo da janela mais à frente, sem contar menus e painéis
@@ -225,7 +223,7 @@ pub fn native_windows(on_screen: bool) -> Vec<Native> {
 #[cfg(target_os = "linux")]
 fn complete(windows: &mut [Open], placer: &Placer) {
     use super::session;
-    use crate::platform::Display;
+    use crate::platform::{Display, Point};
 
     let is_nameless = |window: &Open| window.info.title.is_empty();
     if !windows.iter().any(is_nameless) {
@@ -246,7 +244,10 @@ fn complete(windows: &mut [Open], placer: &Placer) {
     // Sem a lista do gerenciador de janelas, a janela só fica sem título.
     let titles = x11_titles().unwrap_or_default();
     for window in windows.iter_mut().filter(|window| is_nameless(window)) {
-        let center = window.info.bounds.center();
+        let center = window
+            .info
+            .bounds
+            .map_or(Point { x: 0.0, y: 0.0 }, Rect::center);
         let distance = |area: &Rect| {
             let other = area.center();
             (other.x - center.x).hypot(other.y - center.y)
@@ -345,18 +346,20 @@ pub fn act(desktop: &mut RealDesktop, wanted: &str, action: WindowAction) -> Res
 /// livre do monitor e cresce até o fim dela.
 #[cfg(target_os = "macos")]
 fn fill(desktop: &mut RealDesktop, window: &Open) -> Result<(), Error> {
-    let center = window.info.bounds.center();
+    let bounds = window.info.bounds;
     let free = &desktop.free_areas;
     let area = free
         .iter()
-        .find(|area| area.contains(center))
+        .find(|area| bounds.is_some_and(|bounds| area.contains(bounds.center())))
         .or(free.first())
         .copied()
         .ok_or_else(|| Error::new(Code::Platform, "o macOS não disse a área livre da tela"))?;
-    desktop
-        .before_maximize
-        .entry(window.info.id.clone())
-        .or_insert(window.info.bounds);
+    if let Some(bounds) = bounds {
+        desktop
+            .before_maximize
+            .entry(window.info.id.clone())
+            .or_insert(bounds);
+    }
     place(&window.element, area)
 }
 

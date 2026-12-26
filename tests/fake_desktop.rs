@@ -198,3 +198,19 @@ fn without_a_screen_only_status_answers() {
         refused(&server, tool, args, "unsupported");
     }
 }
+
+#[test]
+fn a_window_whose_place_is_unknown_says_so() {
+    let server = Server::fake("unplaced", &[]);
+    let list = server.call("windows", json!({"action": "list"})).text;
+    assert!(
+        list.ends_with("\n1 \"deskgrip Fixture\" · fixture (4242) · lugar desconhecido · em foco"),
+        "{list}"
+    );
+    let screen = server.call("screen", json!({"window": "1"}));
+    assert_eq!(
+        screen.text,
+        "unsupported: não pude determinar o lugar da janela na tela; peça `screen` do monitor"
+    );
+    assert!(server.call("status", json!({})).text.contains("vista 0"));
+}

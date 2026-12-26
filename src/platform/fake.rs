@@ -34,7 +34,7 @@ const ROW: f64 = 24.0;
 const LATE: Duration = Duration::from_secs(1);
 const SLOW: Duration = Duration::from_millis(10);
 const DRIFT: f64 = 10.0;
-const SCENARIOS: [&str; 10] = [
+const SCENARIOS: [&str; 11] = [
     "headless",
     "locked",
     "noperm",
@@ -45,6 +45,7 @@ const SCENARIOS: [&str; 10] = [
     "slow",
     "drift",
     "uslayout",
+    "unplaced",
 ];
 
 /// Nome, posição e tamanho dos controles dentro da janela, que a janela de teste
@@ -154,6 +155,10 @@ impl FakeDesktop {
 
     fn is(&self, scenario: &str) -> bool {
         self.scenarios.iter().any(|name| name == scenario)
+    }
+
+    fn placed(&self, area: Rect) -> Option<Rect> {
+        (!self.is("unplaced")).then_some(area)
     }
 
     fn event(&mut self, text: &str) {
@@ -313,7 +318,7 @@ impl FakeDesktop {
             name: name.to_owned(),
             value: String::new(),
             states: vec![],
-            area: Some(Rect::new(
+            area: self.placed(Rect::new(
                 window.bounds.x + x,
                 window.bounds.y + y,
                 width,
@@ -430,7 +435,7 @@ impl FakeDesktop {
                 app: APP.to_owned(),
                 pid: PID,
                 title: window.title.to_owned(),
-                bounds: window.bounds,
+                bounds: self.placed(window.bounds),
                 focused: front == Some(index),
                 minimized: window.minimized,
             })
@@ -717,7 +722,7 @@ impl Desktop for FakeDesktop {
             name: window.title.to_owned(),
             value: String::new(),
             states: vec![],
-            bounds: Some(window.bounds),
+            bounds: self.placed(window.bounds),
             cut: Some(total - children.len()).filter(|left_out| *left_out > 0),
             children: children.into_iter().map(node).collect(),
         }])
@@ -730,6 +735,7 @@ impl Desktop for FakeDesktop {
             .matching(scope, selector)?
             .into_iter()
             .map(|element| Found {
+                is_offscreen: element.states.contains(&"offscreen"),
                 role: element.role.to_owned(),
                 name: element.name,
                 bounds: element.area,

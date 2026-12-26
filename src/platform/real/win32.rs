@@ -77,7 +77,7 @@ pub fn list() -> Result<Vec<WindowInfo>, Error> {
                 app: program(pid).unwrap_or_else(|| title.clone()),
                 pid,
                 title,
-                bounds: rect(frame(window).ok()?),
+                bounds: Some(rect(frame(window).ok()?)),
                 focused: window == front,
                 // SAFETY: aceita qualquer identificador, inclusive de janela já fechada.
                 minimized: unsafe { IsIconic(window) }.as_bool(),

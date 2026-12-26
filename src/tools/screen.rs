@@ -22,7 +22,13 @@ pub fn screen(ctx: &mut Ctx, args: &Args) -> Result<Output, Error> {
         let windows = ctx.desktop.windows()?;
         let window = &windows[find_window(&windows, wanted)?];
         warning = covered_by(&windows, window);
-        clip(window.bounds, &monitors, "a janela")?
+        let bounds = window.bounds.ok_or_else(|| {
+            Error::new(
+                Code::Unsupported,
+                "não pude determinar o lugar da janela na tela; peça `screen` do monitor",
+            )
+        })?;
+        clip(bounds, &monitors, "a janela")?
     } else if args.contains_key("region") {
         let area = region(ctx.view()?, object(args, "region"))?;
         clip(area, &monitors, "a região")?
@@ -120,7 +126,10 @@ fn covered_by(windows: &[WindowInfo], window: &WindowInfo) -> Option<String> {
     let others: Vec<String> = windows
         .iter()
         .filter(|other| other.id != window.id && !other.minimized)
-        .filter(|other| overlap(other.bounds, window.bounds).is_some())
+        .filter(|other| {
+            let areas = other.bounds.zip(window.bounds);
+            areas.is_some_and(|(other, area)| overlap(other, area).is_some())
+        })
         .map(|other| format!("\"{}\"", other.title))
         .collect();
     (!others.is_empty()).then(|| {

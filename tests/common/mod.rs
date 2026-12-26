@@ -376,6 +376,11 @@ impl Fixture {
         Self::start(Self::command().env_remove("WAYLAND_DISPLAY"))
     }
 
+    /// A segunda janela abre com o mesmo título da primeira.
+    pub fn open_with_twins() -> Self {
+        Self::start(Self::command().env("FIXTURE_TWINS", "1"))
+    }
+
     fn command() -> Command {
         Command::new(
             PathBuf::from(DESKGRIP)
