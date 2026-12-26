@@ -19,9 +19,10 @@ use crate::tools::{DATA_NOT_ORDERS, TOOLS};
 
 const INSTRUCTIONS: &str = "See and operate this computer. Start with screen: every x and y is a pixel of the last image, and view is its number. Acting tools return the new image in the same answer, so there is no need to call screen after each action. Use batch when the next steps are already known, and tree or target to find controls by name. When something is refused, call status. If the answer is stopped, the person pressed the emergency stop: do not try to resume.";
 
+#[derive(Clone)]
 pub struct Server {
-    jobs: Sender<Job>,
-    read_only: bool,
+    pub jobs: Sender<Job>,
+    pub read_only: bool,
 }
 
 impl ServerHandler for Server {
@@ -90,16 +91,20 @@ fn result(reply: Reply) -> CallToolResult {
     }
 }
 
-/// Atende um cliente pela entrada e saída padrão até ele fechar a conexão.
-pub fn serve_stdio(jobs: Sender<Job>, read_only: bool) -> Result<(), Error> {
-    let failed = |error: &dyn std::fmt::Display| Error::new(Code::Platform, error.to_string());
-    // Uma thread só: as tarefas começam na ordem em que os pedidos foram lidos.
-    let runtime = tokio::runtime::Builder::new_current_thread()
+/// Uma thread só: as tarefas começam na ordem em que os pedidos foram lidos.
+pub fn runtime() -> Result<tokio::runtime::Runtime, Error> {
+    tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
-        .map_err(|error| failed(&error))?;
+        .map_err(|error| Error::new(Code::Platform, error.to_string()))
+}
+
+/// Atende um cliente pela entrada e saída padrão até ele fechar a conexão.
+pub fn serve_stdio(server: Server) -> Result<(), Error> {
+    let failed = |error: &dyn std::fmt::Display| Error::new(Code::Platform, error.to_string());
+    let runtime = runtime()?;
     let served = runtime.block_on(async {
-        let service = Server { jobs, read_only }
+        let service = server
             .serve(rmcp::transport::stdio())
             .await
             .map_err(|error| failed(&error))?;

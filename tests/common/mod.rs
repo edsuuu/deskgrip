@@ -2,9 +2,12 @@
 //! nenhum dos dois sobra, nem quando o teste falha.
 #![allow(dead_code, reason = "cada arquivo de teste usa uma parte")]
 
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Lines, Read, Write};
+use std::net::TcpStream;
 use std::path::PathBuf;
-use std::process::{Child, ChildStdin, ChildStdout, Command, ExitStatus, Output, Stdio};
+use std::process::{
+    Child, ChildStderr, ChildStdin, ChildStdout, Command, ExitStatus, Output, Stdio,
+};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
@@ -99,18 +102,23 @@ pub struct Server {
 
 impl Server {
     pub fn fake(scenarios: &str, options: &[&str]) -> Self {
-        Self::start(Some(scenarios), options)
+        Self::start(Some(scenarios), options, &[])
     }
 
     pub fn real() -> Self {
-        Self::start(None, &[])
+        Self::start(None, &[], &[])
     }
 
-    fn start(scenarios: Option<&str>, options: &[&str]) -> Self {
+    pub fn real_with(options: &[&str], variables: &[(&str, &str)]) -> Self {
+        Self::start(None, options, variables)
+    }
+
+    fn start(scenarios: Option<&str>, options: &[&str], variables: &[(&str, &str)]) -> Self {
         let home = Home::new();
         let mut args = vec!["serve"];
         args.extend(options);
-        let command = home.deskgrip(scenarios, &args);
+        let mut command = home.deskgrip(scenarios, &args);
+        command.envs(variables.iter().copied());
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()
@@ -246,6 +254,106 @@ impl Raw {
 }
 
 impl Drop for Raw {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// O servidor por HTTP, com o desktop simulado e a chave dele.
+pub struct Web {
+    child: Child,
+    pub port: u16,
+    pub key: String,
+    pub home: Home,
+    /// O que ele escreveu até começar a atender.
+    pub started: String,
+    // Aberta até o fim: escrever num cano fechado derrubaria o servidor.
+    _errors: Lines<BufReader<ChildStderr>>,
+}
+
+impl Web {
+    pub fn fake(scenarios: &str) -> Self {
+        let home = Home::new();
+        for port in 4320..=4329 {
+            let address = format!("127.0.0.1:{port}");
+            let mut child = home
+                .deskgrip(Some(scenarios), &["serve", "--http", &address])
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap();
+            let mut started = String::new();
+            let mut lines = BufReader::new(child.stderr.take().unwrap()).lines();
+            while let Some(Ok(line)) = lines.next() {
+                started.push_str(&line);
+                if line.contains("atendendo em") {
+                    let key = home.run("key").stdout;
+                    return Self {
+                        child,
+                        port,
+                        key: String::from_utf8(key).unwrap().trim().to_owned(),
+                        home,
+                        started,
+                        _errors: lines,
+                    };
+                }
+            }
+            // Porta ocupada: outro teste está nela.
+            assert_eq!(child.wait().unwrap().code(), Some(1), "{started}");
+        }
+        panic!("nenhuma porta livre de 4320 a 4329");
+    }
+
+    /// O código da resposta e o corpo. `headers` entra depois dos de sempre.
+    pub fn post(&self, key: Option<&str>, headers: &[(&str, &str)], body: &Value) -> (u16, String) {
+        let mut stream = TcpStream::connect(("127.0.0.1", self.port)).unwrap();
+        let body = body.to_string();
+        let mut head = format!(
+            "POST /mcp HTTP/1.1\r\nConnection: close\r\nContent-Type: application/json\r\n\
+             Accept: application/json, text/event-stream\r\nContent-Length: {}\r\n",
+            body.len()
+        );
+        if !headers.iter().any(|(name, _)| *name == "Host") {
+            head.push_str(&format!("Host: 127.0.0.1:{}\r\n", self.port));
+        }
+        if let Some(key) = key {
+            head.push_str(&format!("Authorization: Bearer {key}\r\n"));
+        }
+        for (name, value) in headers {
+            head.push_str(&format!("{name}: {value}\r\n"));
+        }
+        stream
+            .write_all(format!("{head}\r\n{body}").as_bytes())
+            .unwrap();
+        let mut answer = String::new();
+        stream.read_to_string(&mut answer).unwrap();
+        let (head, body) = answer.split_once("\r\n\r\n").unwrap();
+        let code = head.split(' ').nth(1).unwrap().parse().unwrap();
+        (code, body.to_owned())
+    }
+
+    /// O texto da ferramenta e se ela falhou.
+    pub fn call(&self, tool: &str, args: Value) -> (String, bool) {
+        let request = json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {"name": tool, "arguments": args}
+        });
+        let (code, body) = self.post(Some(&self.key), &[], &request);
+        assert_eq!(code, 200, "{body}");
+        let answer: Value = serde_json::from_str(&body).unwrap();
+        let result = &answer["result"];
+        (
+            result["content"][0]["text"].as_str().unwrap().to_owned(),
+            result["isError"] == json!(true),
+        )
+    }
+}
+
+impl Drop for Web {
     fn drop(&mut self) {
         let _ = self.child.kill();
         let _ = self.child.wait();
