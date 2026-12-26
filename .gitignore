@@ -2,3 +2,4 @@ target/
 /saida/
 .worktrees/
 site/media/tmp/
+node_modules/
