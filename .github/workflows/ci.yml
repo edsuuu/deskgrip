@@ -1,0 +1,123 @@
+name: CI
+
+on:
+  push:
+    branches: [work/build]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: check-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      # A xa11y liga com a libxkbcommon no Linux.
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libxkbcommon-dev
+      - run: cargo fmt --all --check
+      - run: cargo clippy -p deskgrip --no-default-features --all-targets --locked -- -D warnings
+      - run: cargo test -p deskgrip --no-default-features --locked
+
+  # Só informa: sem as permissões do sistema, o macOS real aparece como pulado.
+  doctor-macos:
+    runs-on: macos-26
+    timeout-minutes: 20
+    outputs:
+      exit_code: ${{ steps.doctor.outputs.exit_code }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: doctor-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - run: cargo build -p deskgrip --no-default-features --locked
+      - id: doctor
+        run: |
+          code=0
+          ./target/debug/deskgrip doctor > doctor.txt 2>&1 || code=$?
+          cat doctor.txt
+          echo "saída $code"
+          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+          {
+            echo '```'
+            cat doctor.txt
+            echo '```'
+            echo "Código de saída: $code"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # O `if` de um job não enxerga a matriz, e um passo pulado deixaria a célula
+  # verde: por isso o macOS é um job à parte, com os mesmos passos.
+  real-macos:
+    name: real (macos-26)
+    needs: doctor-macos
+    if: needs.doctor-macos.outputs.exit_code == '0'
+    runs-on: macos-26
+    timeout-minutes: 40
+    env:
+      DESKGRIP_E2E: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: real-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - run: cargo build -p fixture --locked
+      - run: cargo test -p deskgrip --test 'real_*' --locked -- --ignored --test-threads=1 --nocapture
+
+  real:
+    name: real (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env:
+      DESKGRIP_E2E: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: real-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            at-spi2-core dbus dbus-x11 libx11-xcb1 libxcursor1 libxi6 libxkbcommon-dev libxkbcommon-x11-0 \
+            libxrandr2 mesa-vulkan-drivers openbox x11-xkb-utils xauth xvfb
+      - run: cargo build -p fixture --locked
+      - run: cargo test -p deskgrip --test 'real_*' --locked --no-run
+      - if: runner.os == 'Windows'
+        run: cargo test -p deskgrip --test 'real_*' --locked -- --ignored --test-threads=1 --nocapture
+      - if: runner.os == 'Linux'
+        run: |
+          cat > session.sh <<'EOF'
+          set -e
+          setxkbmap us
+          openbox &
+          /usr/libexec/at-spi-bus-launcher --launch-immediately &
+          sleep 2
+          cargo test -p deskgrip --test 'real_*' --locked -- --ignored --test-threads=1 --nocapture
+          EOF
+          xvfb-run -a -s '-screen 0 1280x800x24' dbus-run-session -- bash session.sh
