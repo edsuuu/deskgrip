@@ -267,6 +267,12 @@ impl Fixture {
             )
         });
         let Some(window) = window else {
+            // O Wayland não diz onde a janela está: a linha só avisa que ela abriu.
+            if self.printed.is_empty() {
+                let line = "fixture: no position".to_owned();
+                println!("{line}");
+                self.printed.push(line);
+            }
             return;
         };
         let to_desktop = |x: f32, y: f32| {
