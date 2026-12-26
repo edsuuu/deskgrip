@@ -355,5 +355,5 @@ Além das duas do CI com a sessão nova, em que só a gravação do Ubuntu ficou
 | O número da vista nunca volta a ser usado, nem quando a chamada falha | Um lote que falhava informava `vista 2` e devolvia o número; a imagem seguinte também saía como `vista 2`, e o clique caía no lugar errado |
 | O lote que falha mantém a vista nova | A resposta dele já disse o número e os retângulos. A vista de antes só volta quando a resposta é um erro sem texto do lote, como a `screen` cuja imagem falhou |
 | Chamada cancelada também devolve a vista de antes | Quem cancela não lê a resposta. Sem isso, o lote cancelado deixaria no stdio os pixels da vista 1 lidos na vista 2 |
-| Pull request roda só o `check` e, quando mexe nela, a tela da página. Os três sistemas ficam para os envios à `main` e à `work/build` | Quem contribui recebe formatação, clippy e os testes simulados; a matriz custa mais de meia hora de máquina |
+| Pull request roda só o `check` e, quando mexe nela, a tela da página. Os três sistemas ficam para os envios à `main` e à `work/build` | Quem contribui recebe formatação, clippy e os testes simulados; a matriz ocupa mais três máquinas |
 | Todo `.md` fica fora do gatilho do CI, em qualquer pasta | `*.md` só valia na raiz, e mudar `qa/roteiro.md` compilava nos três sistemas |

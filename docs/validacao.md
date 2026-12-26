@@ -6,7 +6,9 @@ Os 26 critérios de `docs/objetivo.md`, com o que foi executado. Medido em 26/12
 
 **A execução que vale** é a [51917566418](https://github.com/edsuuu/deskgrip/actions/runs/51917566418), do commit `5d2d1a5`: `check`, os três jobs `real` (macOS 26, Windows, Ubuntu 24.04 com X11) e `evidencia` verdes; `wayland`, que só tenta, vermelho. Os commits seguintes mexeram só na página e em documento. O artefato `evidencia` traz, por sistema, as imagens que o deskgrip devolveu (13 no macOS e no Windows, 9 no Ubuntu), o vídeo, a `sessao.json`, o registro local, a captura com o cursor na tela e o executável. As execuções anteriores estão em `docs/decisoes.md`.
 
-**Comandos.** *simulado* é `cargo test -p deskgrip --no-default-features`: 102 testes, todos verdes. *real* é `cargo test --workspace --release --test 'real_*' -- --ignored --test-threads=1`, com `DESKGRIP_E2E=1`, só no Actions: 20 testes no macOS, 20 no Windows e 19 no Ubuntu, todos verdes.
+Depois dela, a revisão mudou o número da vista em `src/dispatch.rs`. A execução [51923429516](https://github.com/edsuuu/deskgrip/actions/runs/51923429516), do commit `b997f81`, repete a suíte simulada, a real nos três sistemas, o Inspector e a gravação, todos verdes; `wayland` segue vermelho. Os tempos e as imagens deste documento são da primeira.
+
+**Comandos.** *simulado* é `cargo test -p deskgrip --no-default-features`: 105 testes, todos verdes. *real* é `cargo test --workspace --release --test 'real_*' -- --ignored --test-threads=1`, com `DESKGRIP_E2E=1`, só no Actions: 20 testes no macOS, 20 no Windows e 19 no Ubuntu, todos verdes.
 
 | # | Critério | Estado | Comando e saída |
 |---|---|---|---|
@@ -30,7 +32,7 @@ Os 26 critérios de `docs/objetivo.md`, com o que foi executado. Medido em 26/12
 | 18 | Tecla de emergência | Passou no macOS, no Windows e no X11 | `real_overlay`: a tecla para, e apertada de novo continua parada. `fake_input`: `type`, `drag` e `key` param em até 200 ms |
 | 19 | Registro local | Passou no simulado, que é a prova pedida | `fake_all`: texto digitado, posto em campo, copiado, recusado pelo layout e lido da tela não aparece em `actions.jsonl`; arquivo 0600. A virada em 10 MB: teste de unidade |
 | 20 | Texto da tela é dado | Passou no simulado, que é a prova pedida | `fake_all`: a frase está nas instruções dos dois ciclos e nas quatro descrições |
-| 21 | HTTP só local e com chave | Passou | `fake_http` 4 de 4: 401 sem chave e com chave errada, 403 para `Host` e `Origin` de fora, vista de outro cliente recusada. No CI, o Inspector entra com a chave nos três |
+| 21 | HTTP só local e com chave | Passou | `fake_http` 5 de 5: 401 sem chave e com chave errada, 403 para `Host` e `Origin` de fora, vista de outro cliente recusada, inclusive depois de um lote que falhou. No CI, o Inspector entra com a chave nos três |
 | 22 | Cursor próprio | Passou no macOS, no Windows e no X11 sem compositor | `real_overlay` 5 de 5: outro processo vê o magenta na tela, clica através dele, e o foco fica onde estava ao abrir e ao mover. No X11 sem compositor aparece um quadrado; a seta transparente no X11 não foi testada |
 | 23 | O que cada sistema permite | Passou | Leitura: a tabela do README só diz "provada" onde o job desta execução é verde |
 | 24 | Não deixa sobra | Passou | O passo "Nenhum processo sobrou" é verde nos três, depois da suíte, do Inspector e da gravação |

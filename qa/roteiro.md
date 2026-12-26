@@ -37,6 +37,7 @@ As chamadas foram feitas por um cliente MCP cru, que escreve o JSON-RPC à mão.
 | A: lote com `view` dentro do passo | ``1. click: invalid_argument: num lote, `view` vai no lote, não no passo`` |
 | A: `click {x: 9999, y: 66, view: 2}` | `invalid_argument: 9999,66 está fora da imagem atual, de 1280x800` |
 | A: `click {x: 290, y: 66, view: 2}` | `clique em 290,66 · vista 2 · imagem 1280x800` |
+| A: lote com `screen` da janela e um passo que falha (`vista 3` na resposta); B pede `screen` (`vista 4`); A: `click {x: 250, y: 58, view: 3}` | ``invalid_argument: a vista atual é a 4; peça uma nova `screen` antes de usar pixels``. Nada chega à janela (`fake_http`) |
 
 ### Argumento errado
 
