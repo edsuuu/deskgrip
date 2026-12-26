@@ -323,6 +323,10 @@ pub fn act(desktop: &mut RealDesktop, wanted: &str, action: WindowAction) -> Res
     .map_err(translate)
 }
 
+/// O nível da barra de menus, `kCGMainMenuWindowLevel`.
+#[cfg(target_os = "macos")]
+const MENU_BAR: i64 = 24;
+
 /// A acessibilidade do macOS não tem "maximizar": a janela vai para o canto do
 /// monitor e cresce até o fim dele.
 /// ponytail: passa por trás do Dock; ler `visibleFrame` se isso atrapalhar.
@@ -338,14 +342,19 @@ fn fill(desktop: &mut RealDesktop, window: &Open) -> Result<(), Error> {
         .before_maximize
         .entry(window.info.id.clone())
         .or_insert(window.info.bounds);
-    place(&window.element, monitor.area)?;
-    // O sistema desce a janela para baixo da barra de menus.
-    let top = find(None, Some(&window.info.id))?.info.bounds.y;
-    let height = monitor.area.y + monitor.area.height - top;
-    window
-        .element
-        .resize_to(monitor.area.width as u32, height as u32)
-        .map_err(translate)
+    // O sistema não deixa a janela por trás da barra de menus, e a `xa11y` só
+    // aceita a posição que pediu.
+    let menu = native_windows(true)
+        .into_iter()
+        .find(|native| native.layer == MENU_BAR && monitor.area.contains(native.area.center()));
+    let menu = menu.map_or(0.0, |native| native.area.height);
+    let area = Rect::new(
+        monitor.area.x,
+        monitor.area.y + menu,
+        monitor.area.width,
+        monitor.area.height - menu,
+    );
+    place(&window.element, area)
 }
 
 #[cfg(target_os = "macos")]
