@@ -185,7 +185,7 @@ mod window {
     use eframe::wgpu;
     use egui::{
         Color32, ColorImage, IconData, Pos2, Rect, TextureHandle, TextureOptions, ViewportBuilder,
-        ViewportCommand, WindowLevel, X11WindowType, pos2, vec2,
+        ViewportCommand, X11WindowType, pos2, vec2,
     };
     use global_hotkey::hotkey::HotKey;
     use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
@@ -290,7 +290,10 @@ mod window {
                 .with_mouse_passthrough(true)
                 .with_active(false)
                 .with_taskbar(false)
-                .with_window_type(X11WindowType::Notification),
+                .with_window_type(X11WindowType::Notification)
+                // Fora do gerenciador de janelas do X11, que daria o foco a ela ao abrir,
+                // poria outras por cima e uma moldura que engole o clique.
+                .with_override_redirect(true),
             ..Default::default()
         };
         // No Windows só o DirectComposition, que é do DX12, dá transparência.
@@ -474,15 +477,7 @@ mod window {
             if let Some(first) = self.first_frame.filter(|_| !is_open) {
                 match OPENING.checked_sub(first.elapsed()) {
                     Some(left) => context.request_repaint_after(left),
-                    None => {
-                        // No X11 o pedido feito ao criar a janela se perde: o gerenciador
-                        // ainda não a conhecia, e a próxima a abrir a cobriria.
-                        if cfg!(target_os = "linux") {
-                            let top = ViewportCommand::WindowLevel(WindowLevel::AlwaysOnTop);
-                            context.send_viewport_cmd(top);
-                        }
-                        change(|state| state.window = Ok(()));
-                    }
+                    None => change(|state| state.window = Ok(())),
                 }
             }
         }
