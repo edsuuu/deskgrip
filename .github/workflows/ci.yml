@@ -118,6 +118,10 @@ jobs:
           openbox &
           /usr/libexec/at-spi-bus-launcher --launch-immediately &
           sleep 2
+          # Os programas só publicam a árvore com a acessibilidade ligada na sessão.
+          dbus-send --session --print-reply --dest=org.a11y.Bus /org/a11y/bus \
+            org.freedesktop.DBus.Properties.Set \
+            string:org.a11y.Status string:IsEnabled variant:boolean:true
           cargo test -p deskgrip --test 'real_*' --locked -- --ignored --test-threads=1 --nocapture
           EOF
           xvfb-run -a -s '-screen 0 1280x800x24' dbus-run-session -- bash session.sh
