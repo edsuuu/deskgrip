@@ -204,3 +204,9 @@ Duas apostas se confirmaram: a árvore do AccessKit aparece nos três, no Linux 
 | A seta da janela é a imagem gerada por `domain/cursor.rs`, com transparência | O polígono é côncavo e o egui não o preenche. Assim a tela e a imagem têm a mesma seta |
 | `winit` entrou como dependência direta no macOS | O `eframe` só deixa tirar o ícone do Dock e o roubo de foco por um tipo dela, que ele não reexporta. Já estava na árvore, na mesma versão |
 | `objc2-app-kit` entrou no macOS | Pedir para um programa sair como o menu dele pede. Já estava na árvore |
+
+### Clique que atravessa a janela do cursor
+
+| Sistema | `click_through()` | Prova |
+|---|---|---|
+| Windows | `true` | `clicks_go_through_the_window` verde em https://github.com/edsuuu/deskgrip/actions/runs/51895422226: outro processo clicou com a janela parada em cima do alvo, e o alvo recebeu |
