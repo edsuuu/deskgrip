@@ -10,7 +10,7 @@ use crate::stop::Stop;
 
 /// Os sistemas em que o `real_overlay` já provou que o clique atravessa a janela. A
 /// execução de cada um está em `docs/decisoes.md`.
-const CLICK_THROUGH: bool = cfg!(windows);
+const CLICK_THROUGH: bool = cfg!(any(windows, target_os = "macos"));
 /// Da janela chegar ao lugar até ela aparecer ali na tela.
 const COMPOSE: Duration = Duration::from_millis(40);
 /// Quanto esperar a janela além do tempo do deslize.
@@ -185,7 +185,7 @@ mod window {
     use eframe::wgpu;
     use egui::{
         Color32, ColorImage, IconData, Pos2, Rect, TextureHandle, TextureOptions, ViewportBuilder,
-        ViewportCommand, X11WindowType, pos2, vec2,
+        ViewportCommand, WindowLevel, X11WindowType, pos2, vec2,
     };
     use global_hotkey::hotkey::HotKey;
     use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
@@ -474,7 +474,15 @@ mod window {
             if let Some(first) = self.first_frame.filter(|_| !is_open) {
                 match OPENING.checked_sub(first.elapsed()) {
                     Some(left) => context.request_repaint_after(left),
-                    None => change(|state| state.window = Ok(())),
+                    None => {
+                        // No X11 o pedido feito ao criar a janela se perde: o gerenciador
+                        // ainda não a conhecia, e a próxima a abrir a cobriria.
+                        if cfg!(target_os = "linux") {
+                            let top = ViewportCommand::WindowLevel(WindowLevel::AlwaysOnTop);
+                            context.send_viewport_cmd(top);
+                        }
+                        change(|state| state.window = Ok(()));
+                    }
                 }
             }
         }
