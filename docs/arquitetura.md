@@ -101,7 +101,8 @@ tests/
   common/mod.rs      sobe o servidor e a janela de teste, lê eventos, encerra pelo PID
   fake_*.rs          suíte sem janela, binário real com DESKGRIP_PLATFORM=fake
   real_*.rs          suíte com janela, #[ignore]; roda com DESKGRIP_E2E=1
-qa/                  roteiro e gravação da evidência
+examples/            run.rs faz as chamadas de tarefa.json e guarda imagens e sessão
+qa/                  inspector.sh (o MCP Inspector) e gravar.sh (a evidência na janela de teste)
 site/                página estática
 .github/workflows/   ci.yml nasce na tarefa 1 e é completado na 7; pages.yml na 8
 ```
@@ -424,7 +425,7 @@ Janela "deskgrip Fixture", 640 × 480 pontos, sempre na posição 40,40, tema cl
 | Botão `Mostrar depois` | Depois de 1 s cria o rótulo `Cheguei` | `fixture: late` |
 | Lista `Itens` (50 linhas), rótulo `topo: Item K` | Rola | `fixture: scroll K` |
 | Controle `Volume` (0 a 100), rótulo `volume: N` | Arrasta | `fixture: drag Volume N` |
-| Alvos `Alvo NO`, `NE`, `SO`, `SE`, `C` (24 × 24) | Cada um conta cliques, com botão e contagem | `fixture: click Alvo NE right 2` |
+| Alvos `Alvo NO`, `NE`, `SO`, `SE`, `C` (24 × 24) | Cada um conta cliques, com botão e contagem | `fixture: click Alvo NE right 2`, com as modificadoras no fim, se houver |
 | Dois botões `Duplicado` | Para o caso `ambiguous` | |
 | Botão `Desligado` | Desabilitado | |
 | Botão `Segunda janela` | Abre a janela `Fixture 2` | `fixture: window 2` |

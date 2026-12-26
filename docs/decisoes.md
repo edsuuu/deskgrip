@@ -253,3 +253,34 @@ Gravado por `DESKGRIP_OVERLAY_SHOT` na execução 51895422226 e olhado um a um, 
 - Pedido de senha na frente e tela bloqueada de verdade. Só no simulado.
 - Wayland inteiro, com as permissões e a tabela dele.
 - Escala diferente de 100% e dois monitores de verdade, também para a janela do cursor.
+
+## 26/12/2026, etapa 4: integração, exemplo, README, validação e CI
+
+### Rodadas de correção por sistema
+
+| Sistema | Rodadas gastas | Última saída |
+|---|---|---|
+| macOS, Windows e Linux | 0 de 3 | Execução [51906569596](https://github.com/edsuuu/deskgrip/actions/runs/51906569596): `The job was not started because recent account payments have failed or your spending limit needs to be increased.` |
+
+O GitHub recusa os jobs antes do primeiro passo, como já fazia na etapa 3. Só o dono resolve, em Billing & plans. Tornar o repositório público ou usar outra máquina contornaria a cobrança e não é decisão do time. O arquivo do workflow foi aceito, com os seis jobs, mas nenhum passo dele rodou. Janelas, aplicativos, área de transferência, cursor na tela e tecla de emergência continuam "não testado" pelos motivos da etapa 3.
+
+### Escolhas desta etapa
+
+| Decisão | Por quê |
+|---|---|
+| O macOS volta para a matriz `real`, e `deskgrip doctor` é o primeiro passo depois de compilar, nos três sistemas | A aposta da permissão herdada se confirmou, e um job só de `doctor` compilava tudo de novo no executor mais caro. Sem as permissões o job fica vermelho e a suíte não começa: continua sem passar por verde |
+| O CI compila uma vez, em `release`, e testa esse executável | O executável guardado é o que foi testado. Antes, `fixture` e testes pediam recursos diferentes das bibliotecas, e quase tudo compilava duas vezes |
+| O cache é salvo logo depois de compilar | A ação só salvava no fim de um job verde: cada execução vermelha jogava fora 7 a 26 minutos |
+| Commit só de documento não dispara o CI | Minutos limitados |
+| A sessão é gravada dentro do job `real`; `evidencia` só junta e monta os vídeos, no Ubuntu | Gravar num job à parte pediria outra compilação por sistema, e o `ffmpeg` só precisa ser instalado uma vez |
+| No Ubuntu, a sessão X11 abre num passo e fica até o fim | Os passos seguintes ficam iguais nos três sistemas |
+| `examples/run.rs` usa `target` em todas as chamadas | O mesmo `tarefa.json` serve ao simulado e à janela de teste, que tem barra de título e outro tamanho |
+| O exemplo para na primeira chamada que falhar e ainda grava a sessão | Os passos dependem do anterior, e a sessão mostra onde parou |
+| O job do Wayland tenta só `tree` e `element`, num teste à parte | O executor não dá `/dev/uinput`, e permissão não se concede por script. `tree` ainda depende do portal de captura para saber o tamanho da tela: é onde deve falhar |
+| Os roteiros de `qa/` se recusam a rodar no desktop real sem `DESKGRIP_E2E=1` | Ver o caso abaixo |
+
+### Um `click` que chegou ao desktop real
+
+Ao experimentar o Inspector no Mac de desenvolvimento, com `DESKGRIP_PLATFORM=fake` definido no terminal, o servidor abriu o desktop real: o Inspector não repassa o ambiente ao processo que inicia. Uma chamada de `click` chegou ao servidor. A tela estava bloqueada e ela voltou `locked`, antes de qualquer entrada: o registro local tem só essa linha, nada foi clicado, capturado nem pedido ao sistema. A pasta de estado criada por ela foi apagada.
+
+O que mudou: `qa/inspector.sh` leva a variável com `-e` e para se ninguém disser em qual desktop está, e o README ensina a pôr a variável na configuração do cliente, porque quem registra o simulado cairia no mesmo engano. Que o próprio `deskgrip` avise na primeira resposta quando o desktop é o real mudaria o contrato e fica para o dono decidir.
