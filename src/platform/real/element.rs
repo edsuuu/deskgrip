@@ -5,7 +5,7 @@ use std::time::Duration;
 use xa11y::{App, AppExt, Element, HiddenReason, Locator};
 
 use super::windows::{self, Open};
-use super::{rect, translate};
+use super::{place::Placer, translate};
 use crate::error::{Code, Error};
 #[cfg(not(windows))]
 use crate::platform::AppInfo;
@@ -94,16 +94,16 @@ pub fn find(scope: &Scope, selector: &str) -> Result<Vec<Element>, Error> {
 }
 
 pub fn locate(scope: &Scope, selector: &str) -> Result<Vec<Found>, Error> {
+    let placer = Placer::new();
     Ok(find(scope, selector)?
         .into_iter()
         .map(|element| Found {
             role: element.role.to_snake_case().to_owned(),
             name: element.name.clone().unwrap_or_default(),
             // Rolado para fora, o retângulo dele cai em cima de outro controle.
-            bounds: element
-                .bounds
-                .filter(|_| element.states.hidden_reason != Some(HiddenReason::ScrolledOut))
-                .map(rect),
+            bounds: (element.states.hidden_reason != Some(HiddenReason::ScrolledOut))
+                .then(|| placer.bounds(&element, placer.spot(&element)))
+                .flatten(),
         })
         .collect())
 }

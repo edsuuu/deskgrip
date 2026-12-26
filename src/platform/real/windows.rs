@@ -3,7 +3,7 @@ use std::rc::Rc;
 use xa11y::AppExt;
 
 #[cfg(not(windows))]
-use super::rect;
+use super::place::Placer;
 use super::{RealDesktop, translate};
 use crate::error::{Code, Error};
 #[cfg(not(windows))]
@@ -81,6 +81,7 @@ fn pick(windows: &[WindowInfo], app: Option<&str>, wanted: Option<&str>) -> Resu
 
 #[cfg(not(windows))]
 pub fn open() -> Result<Vec<Open>, Error> {
+    let placer = Placer::new();
     let mut found = Vec::new();
     for app in xa11y::App::list().map_err(translate)? {
         // A janela do cursor é deste processo.
@@ -101,7 +102,9 @@ pub fn open() -> Result<Vec<Open>, Error> {
                     app: app.name.clone(),
                     pid,
                     title: element.name.clone().unwrap_or_default(),
-                    bounds: element.bounds.map_or(Rect::new(0.0, 0.0, 0.0, 0.0), rect),
+                    bounds: placer
+                        .bounds(&element, placer.spot(&element))
+                        .unwrap_or(Rect::new(0.0, 0.0, 0.0, 0.0)),
                     focused: app.is_foreground() && element.states.active,
                     minimized: element.states.minimized == Some(true),
                 },
@@ -110,6 +113,9 @@ pub fn open() -> Result<Vec<Open>, Error> {
             });
         }
     }
+    #[cfg(target_os = "linux")]
+    complete(&mut found, &placer);
+    #[cfg(target_os = "macos")]
     complete(&mut found);
     Ok(found)
 }
@@ -217,7 +223,7 @@ pub fn native_windows(on_screen: bool) -> Vec<Native> {
 /// Há programas que publicam a janela sem nome na árvore; no X11 o título está
 /// na própria janela, e no Sway ele sabe.
 #[cfg(target_os = "linux")]
-fn complete(windows: &mut [Open]) {
+fn complete(windows: &mut [Open], placer: &Placer) {
     use super::session;
     use crate::platform::Display;
 
@@ -225,12 +231,20 @@ fn complete(windows: &mut [Open]) {
     if !windows.iter().any(is_nameless) {
         return;
     }
+    if session::display() == Display::Wayland {
+        let spots: Vec<_> = windows
+            .iter()
+            .map(|window| placer.spot(&window.element))
+            .collect();
+        for (window, title) in windows.iter_mut().zip(placer.titles(&spots)) {
+            if is_nameless(window) {
+                window.info.title = title.unwrap_or_default().to_owned();
+            }
+        }
+        return;
+    }
     // Sem a lista do gerenciador de janelas, a janela só fica sem título.
-    let titles = match session::display() {
-        Display::X11 => x11_titles().unwrap_or_default(),
-        Display::Wayland => super::wayland::sway_titles().unwrap_or_default(),
-        _ => return,
-    };
+    let titles = x11_titles().unwrap_or_default();
     for window in windows.iter_mut().filter(|window| is_nameless(window)) {
         let center = window.info.bounds.center();
         let distance = |area: &Rect| {
