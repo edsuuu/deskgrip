@@ -122,7 +122,8 @@ pub fn open(name_or_path: &str, args: &[String]) -> Result<AppInfo, Error> {
 }
 
 /// O sistema abriu e não diz qual processo é: vale o de mesmo nome, ou o que não
-/// estava na lista; no fim do prazo, o que ficou na frente.
+/// estava na lista e já está na frente. Um processo novo atrás dos outros pode ser um
+/// auxiliar do sistema: só vale no fim do prazo, e antes de quem já estava na frente.
 #[cfg(not(target_os = "linux"))]
 fn appeared(name_or_path: &str, before: &[AppInfo]) -> Result<AppInfo, Error> {
     let name = stem(name_or_path);
@@ -133,7 +134,8 @@ fn appeared(name_or_path: &str, before: &[AppInfo]) -> Result<AppInfo, Error> {
         let late = asked.elapsed() > APPEAR;
         let index = find_app(&apps, &name)
             .ok()
-            .or_else(|| apps.iter().position(is_new))
+            .or_else(|| apps.iter().position(|app| is_new(app) && app.foreground))
+            .or_else(|| apps.iter().position(|app| late && is_new(app)))
             .or_else(|| apps.iter().position(|app| late && app.foreground));
         if let Some(index) = index {
             return Ok(apps.swap_remove(index));
