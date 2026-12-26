@@ -456,7 +456,7 @@ fn doctor_exits_with_zero_only_when_everything_is_allowed() {
         ready
             && text.contains("sessão: ")
             && text.contains("click: ok")
-            && text.contains("type: ainda não existe"),
+            && text.contains("windows: ainda não existe"),
         "{text}"
     );
     let (ready, text) = doctor("noperm");
