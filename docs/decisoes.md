@@ -258,11 +258,43 @@ Gravado por `DESKGRIP_OVERLAY_SHOT` na execução 51895422226 e olhado um a um, 
 
 ### Rodadas de correção por sistema
 
-| Sistema | Rodadas gastas | Última saída |
-|---|---|---|
-| macOS, Windows e Linux | 0 de 3 | Execução [51906569596](https://github.com/edsuuu/deskgrip/actions/runs/51906569596): `The job was not started because recent account payments have failed or your spending limit needs to be increased.` |
+O GitHub recusava os jobs por cobrança da conta desde a etapa 3 (última recusa: 51906569596). Às 06:07 UTC eles voltaram a começar, sem mudança nossa. A partir daí, cada envio levou as correções dos três sistemas juntas.
 
-O GitHub recusa os jobs antes do primeiro passo, como já fazia na etapa 3. Só o dono resolve, em Billing & plans. Tornar o repositório público ou usar outra máquina contornaria a cobrança e não é decisão do time. O arquivo do workflow foi aceito, com os seis jobs, mas nenhum passo dele rodou. Janelas, aplicativos, área de transferência, cursor na tela e tecla de emergência continuam "não testado" pelos motivos da etapa 3.
+| Execução | Commit | macOS 26 | Windows | Ubuntu 24.04, X11 |
+|---|---|---|---|---|
+| [51907025615](https://github.com/edsuuu/deskgrip/actions/runs/51907025615), a partida | `af21408` | Vermelho | Vermelho | Vermelho |
+| [51908772744](https://github.com/edsuuu/deskgrip/actions/runs/51908772744) | `cc5be7c` | Rodada 1, vermelho | Rodada 1: suíte verde, gravação vermelha | Rodada 1, vermelho |
+| [51910326676](https://github.com/edsuuu/deskgrip/actions/runs/51910326676) | `153f345` | Rodada 2, **verde** | Rodada 2, vermelho | Rodada 2, vermelho |
+| [51912127977](https://github.com/edsuuu/deskgrip/actions/runs/51912127977) | `e2cab30` | Sem correção para ele; vermelho | Rodada 3, **verde** | Rodada 3, **verde** |
+| [51913383338](https://github.com/edsuuu/deskgrip/actions/runs/51913383338) | `4f4f7f0` | Rodada 3, **verde** | Sem correção para ele, **verde** | Sem correção para ele, **verde** |
+
+### O que falhou e como ficou
+
+| Falha | Onde | Causa | Correção |
+|---|---|---|---|
+| O cursor não estava na tela em `real_overlay` | Os três | Do teste: `move` responde antes de a janela chegar, e a captura vinha 120 ms depois | O teste procura o cursor por até 5 s. Ele aparece entre 140 e 420 ms |
+| O cursor não aparecia mesmo esperando | Ubuntu | O pedido de ficar por cima ia antes de o gerenciador de janelas conhecer a janela, e a próxima a abrir a cobria | Ver a linha seguinte |
+| A janela do cursor tomava o foco ao abrir, e o clique não a atravessava | Ubuntu | O Openbox dá o foco a janela nova e põe nela uma moldura, que recebe o clique | `override_redirect`: ela fica fora do gerenciador de janelas. Fica por cima, sem foco e sem moldura |
+| `windows` com `maximize` dava `timeout` | macOS | O sistema não deixa a janela por trás da barra de menus nem do Dock, e a `xa11y` só aceita a posição e o tamanho exatos | O lugar vem de `NSScreen.visibleFrame`, lido ao abrir. Mudar o Dock pede abrir o servidor de novo |
+| `windows` com `focus` dava `blocked_by_system` | Windows | O Windows só troca a janela da frente a pedido de quem fez a última entrada | Um movimento de mouse de zero pixel antes do pedido. Janela com mais privilégio continua recusada |
+| A primeira `tree` dava `E_FAIL` | Windows | A automação do Windows falha se for aberta pela primeira vez em duas threads juntas, e a janela do cursor também a abre | Aberta antes da janela |
+| `apps` com `open` devolvia outro programa | macOS, uma vez em quatro | Valia o primeiro processo novo da lista, e um auxiliar do sistema apareceu antes do TextEdit | Processo novo só vale se estiver na frente, ou no fim do prazo |
+| Quase toda a suíte | Windows | O terminal do próprio executor cobria a janela de teste | O CI minimiza as janelas dele antes |
+| O texto não chegava ao campo no teste do foco | Windows, uma vez | Do teste: o ponteiro já seguia para outro lugar quando a janela de teste atendeu o clique | O teste espera a janela atender antes de mover |
+| `sessão sem tela` no Inspector | Ubuntu | Ele não repassa o `DISPLAY` | Vai com `-e`, e o README avisa |
+
+### Clique que atravessa a janela do cursor, nos três
+
+`clicks_go_through_the_window` passou no macOS (51908772744), no Windows (51908772744) e no X11 (51912127977): outro processo clica com a janela parada em cima do alvo, e o alvo recebe. Como valia para os três, a constante `CLICK_THROUGH`, a variável `DESKGRIP_OVERLAY_TRUST` e o esconder antes do clique saíram, em vez de ficar ligados. A execução 51913383338 já é sem eles.
+
+### Wayland: não testado
+
+O job abre o Sway sem tela e tenta `tree` e `element`. Duas barreiras, nesta ordem:
+
+1. `tree` precisa do tamanho da tela, que no Wayland só se conhece capturando, e o portal responde `No such interface "org.freedesktop.portal.Screenshot"`. Pelo que se sabe do `xdg-desktop-portal`, ele só oferece a captura quando há também um diálogo de permissão, que ninguém responderia no executor, e a regra do projeto é não conceder permissão por script.
+2. A janela de teste escreve a posição dos controles, que o Wayland não informa: ela fica calada, e o teste para em `a janela de teste não abriu`.
+
+Fechar isso pede uma máquina com Wayland e alguém na frente, ou que `tree` funcione sem saber o tamanho da tela, o que muda o contrato.
 
 ### Escolhas desta etapa
 
@@ -276,7 +308,7 @@ O GitHub recusa os jobs antes do primeiro passo, como já fazia na etapa 3. Só 
 | No Ubuntu, a sessão X11 abre num passo e fica até o fim | Os passos seguintes ficam iguais nos três sistemas |
 | `examples/run.rs` usa `target` em todas as chamadas | O mesmo `tarefa.json` serve ao simulado e à janela de teste, que tem barra de título e outro tamanho |
 | O exemplo para na primeira chamada que falhar e ainda grava a sessão | Os passos dependem do anterior, e a sessão mostra onde parou |
-| O job do Wayland tenta só `tree` e `element`, num teste à parte | O executor não dá `/dev/uinput`, e permissão não se concede por script. `tree` ainda depende do portal de captura para saber o tamanho da tela: é onde deve falhar |
+| O job do Wayland tenta só `tree` e `element`, num teste à parte | O executor não dá `/dev/uinput`, e permissão não se concede por script |
 | Os roteiros de `qa/` se recusam a rodar no desktop real sem `DESKGRIP_E2E=1` | Ver o caso abaixo |
 
 ### Um `click` que chegou ao desktop real
