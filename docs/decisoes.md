@@ -172,3 +172,35 @@ Duas apostas se confirmaram: a árvore do AccessKit aparece nos três, no Linux 
 - A parada em até 200 ms no meio de `type`, `drag` e `key` na entrada real. Só no simulado, com 10 ms por chamada.
 - A devolução do mapa do X11 depois de um erro no meio, e o que acontece com o processo morto à força.
 - `toggle`, `expand`, `collapse`, `select`, `show_menu`, `focus` e `scroll_into_view` de `element` num programa real. `press` e `set_value` passaram nos três.
+
+## 26/12/2026, etapa 3: janelas, aplicativos, HTTP, cursor e tecla de emergência
+
+### Mudanças em arquivo congelado
+
+| Arquivo | O que mudou | Por quê |
+|---|---|---|
+| `platform/mod.rs` | `quit_app` recebe `AppInfo`; `find_app` mora ao lado de `find_window` | Dois programas podem ter o mesmo nome. Quem escolhe é a ferramenta, uma vez, e a espera acompanha o mesmo processo |
+| `platform/fake.rs` | Cenário `headless` | Provar que sem tela só `status` responde |
+| `dispatch.rs` | Ferramenta indisponível na sessão volta `unsupported` antes de tocar no sistema; saiu o canal `CursorEvent`; `Options::stop_key` | A tabela de `status` e a resposta não têm como discordar; com canal, "esconder" só dizia que o pedido saiu, não que a janela já não estava na frente do clique |
+| `mcp.rs` | `Server` é clonável e o servidor do stdio o recebe pronto | A `rmcp` cria um por pedido no HTTP |
+| `error.rs` | Saiu `not_implemented` | Não há mais o que responda isso |
+
+### Escolhas desta etapa
+
+| Decisão | Por quê |
+|---|---|
+| `x`, `y`, `width` e `height` de `windows` são pixels da última imagem, e a posição pode cair fora dela | Uma unidade só em todas as ferramentas. Fora da imagem é como a janela vai a outro monitor |
+| No Windows, janelas e aplicativos vêm de `EnumWindows`, não da `xa11y` | A primeira `App::list` levava 20 s no executor. O número da janela é o mesmo que a `xa11y` usa, e só a janela escolhida passa pela acessibilidade |
+| No Windows, posição e tamanho contam só o que se vê | O sistema soma uma borda invisível de alguns pixels em volta |
+| No macOS, o id da janela é o número que o sistema dá a ela | A acessibilidade numera pela ordem, que muda a cada foco |
+| `maximize` no macOS leva a janela ao canto do monitor e a estica, e `restore` devolve o retângulo de antes | A acessibilidade do macOS não tem "maximizar". Tela cheia seria outra coisa |
+| `apps` com `quit` pede e espera até 3 s; se o programa continuar aberto, a resposta diz | Ele pode estar perguntando se salva. Matar o processo perderia trabalho da pessoa |
+| No Linux, `apps` com `open` aceita caminho ou nome no `PATH` | Ler os arquivos `.desktop` só se alguém pedir pelo nome do menu |
+| No macOS, a permissão aparece com o nome novo do painel, e a de acessibilidade também com o antigo | Conferido nos textos do próprio macOS 27.2: "Controle do Dispositivo e Acesso a Dados" e "Gravação do Áudio do Sistema e da Tela" |
+| `--http` aceita qualquer porta de loopback; a documentação e os testes usam de 4320 a 4329 | A faixa é combinado do projeto, não regra do produto: quem tiver a faixa ocupada precisa de saída |
+| A janela não abre com o desktop simulado | O cursor magenta na tela do dono indicaria um clique que não existe |
+| `--no-overlay` desliga também a tecla de emergência | As duas dependem do mesmo laço de janelas. `deskgrip stop` continua valendo |
+| `--stop-key` pede uma modificadora, ou uma tecla de função | Uma letra sozinha pararia tudo a cada uso |
+| A seta da janela é a imagem gerada por `domain/cursor.rs`, com transparência | O polígono é côncavo e o egui não o preenche. Assim a tela e a imagem têm a mesma seta |
+| `winit` entrou como dependência direta no macOS | O `eframe` só deixa tirar o ícone do Dock e o roubo de foco por um tipo dela, que ele não reexporta. Já estava na árvore, na mesma versão |
+| `objc2-app-kit` entrou no macOS | Pedir para um programa sair como o menu dele pede. Já estava na árvore |

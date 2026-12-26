@@ -176,7 +176,7 @@ pub trait Desktop: Send {
     fn window(&mut self, id_or_title: &str, action: WindowAction) -> Result<(), Error>;
     fn apps(&mut self) -> Result<Vec<AppInfo>, Error>;
     fn open_app(&mut self, name_or_path: &str, args: &[String]) -> Result<AppInfo, Error>;
-    fn quit_app(&mut self, name: &str) -> Result<(), Error>;
+    fn quit_app(&mut self, app: &AppInfo) -> Result<(), Error>;   // só pede; quem espera é a ferramenta
 
     fn clipboard_text(&mut self) -> Result<String, Error>;
     fn set_clipboard_text(&mut self, text: &str) -> Result<(), Error>;
@@ -184,8 +184,6 @@ pub trait Desktop: Send {
 ```
 
 A trait não tem `drag` nem sinal de parada: quem divide o trabalho e confere a parada é `tools/input.rs`, com chamadas curtas. Assim o desktop simulado e o real ficam iguais nisso.
-
-`RealDesktop` da tarefa 1 implementa `session`, `monitors` (só o principal), `capture`, `pointer`, `move_pointer` e `click`; o resto devolve `not_implemented` até a tarefa dona. `FakeDesktop` nasce completo.
 
 ### Unidade do desktop
 
@@ -239,7 +237,6 @@ O número da vista fica no `Dispatcher` (`view_id: u64`), não em `View`, que co
 | `ambiguous` | Seletor ou título com mais de um resultado; a mensagem lista até 8 candidatos |
 | `timeout` | Prazo de `wait` ou do sistema esgotado |
 | `platform` | Erro inesperado do sistema, com o texto dele |
-| `not_implemented` | Só durante o desenvolvimento. A tarefa 7 prova que não sobrou nenhum |
 
 ### Ferramentas
 
@@ -258,7 +255,7 @@ Quinze, com nomes curtos em inglês e descrição em inglês (é o que os modelo
 | `type` | sim | `text`; `target` (foca antes) | Texto, com quantos caracteres saíram, e imagem |
 | `key` | sim | `combo` (`ctrl+shift+t`, `cmd+a`, `enter`, `f5`); `repeat` (1 a 100) | Texto e imagem |
 | `element` | sim | `target`; `action` (`press`\|`focus`\|`set_value`\|`toggle`\|`expand`\|`collapse`\|`select`\|`show_menu`\|`scroll_into_view`); `value`; `app`; `window` | Texto e imagem |
-| `windows` | menos `list` | `action` (`list`\|`focus`\|`move`\|`resize`\|`minimize`\|`maximize`\|`restore`\|`close`); `window`; `x`, `y`, `width`, `height` | Lista ou texto e imagem |
+| `windows` | menos `list` | `action` (`list`\|`focus`\|`move`\|`resize`\|`minimize`\|`maximize`\|`restore`\|`close`); `window`; `x`, `y`, `width`, `height` em pixels da última imagem, que `x` e `y` podem passar; `view` | Lista ou texto e imagem |
 | `apps` | menos `list` | `action` (`list`\|`open`\|`quit`); `name` (nome ou caminho); `args` | Lista ou texto e imagem |
 | `clipboard` | `set` | `action` (`get`\|`set`); `text` | Texto |
 | `batch` | sim | `actions` (lista de `{tool, args}`, até 50, sem `batch` dentro); `view`; `stop_on_error` (padrão `true`) | Uma linha por passo e a imagem final |
@@ -271,13 +268,13 @@ Entrada longa: `type` corta o texto em pedaços de até 20 caracteres (8 no Wind
 
 Os esquemas e os limites de `tree` tomam como referência o servidor MCP da própria `xa11y` (`xa11y-0.17.0/src/mcp/tools.rs`, MIT): ele já resolveu nomes de argumento e cortes da árvore para os mesmos modelos.
 
-`overlay.rs` expõe `available()` e `click_through()`. `click_through()` devolve `true` só no sistema em que o `real_overlay` já provou o clique passante: é uma constante por sistema, que nasce `false` nos três, e `DESKGRIP_OVERLAY_TRUST=1` força `true` para o próprio teste. Com `false`, `dispatch.rs` manda `Hide` antes do clique ou do arrasto e `Show` depois. `Ctx::check_stop()` devolve `stopped` se a parada estiver ativa; é o que as ferramentas chamam entre pedaços, passos e voltas.
+`overlay.rs` expõe `available()` e `click_through()`. `click_through()` devolve `true` só no sistema em que o `real_overlay` já provou o clique passante: é uma constante por sistema, que nasce `false` nos três, e `DESKGRIP_OVERLAY_TRUST=1` força `true` para o próprio teste. Com `false`, `dispatch.rs` chama `overlay::hide` antes do clique ou do arrasto, que só volta quando a janela saiu, e `overlay::show` depois. `Ctx::check_stop()` devolve `stopped` se a parada estiver ativa; é o que as ferramentas chamam entre pedaços, passos e voltas.
 
 ### Linha de comando e ambiente
 
 `deskgrip [serve] [--http 127.0.0.1:PORTA] [--read-only] [--no-overlay] [--stop-key COMBO] [--max-edge N] [--settle-ms N] [--cursor-ms N] [--log-text]`, e `doctor`, `stop`, `resume`, `key`, `--version`. Argumentos lidos à mão, sem biblioteca. Sem arquivo de configuração: o cliente MCP já guarda a linha de comando.
 
-Ambiente: `DESKGRIP_HOME` (pasta de estado), `DESKGRIP_KEY` (chave do HTTP), `DESKGRIP_PLATFORM=fake` (desktop simulado), `DESKGRIP_OVERLAY_TRUST=1` (só para o teste do clique passante). `DESKGRIP_FAKE` liga cenários do simulado, separados por vírgula:
+Ambiente: `DESKGRIP_HOME` (pasta de estado), `DESKGRIP_KEY` (chave do HTTP), `DESKGRIP_PLATFORM=fake` (desktop simulado), `DESKGRIP_OVERLAY_TRUST=1` (só para o teste do clique passante), `DESKGRIP_OVERLAY_SHOT` (grava em PNG o primeiro quadro da janela do cursor e sai). `DESKGRIP_FAKE` liga cenários do simulado, separados por vírgula:
 
 | Cenário | O que simula |
 |---|---|
@@ -286,6 +283,7 @@ Ambiente: `DESKGRIP_HOME` (pasta de estado), `DESKGRIP_KEY` (chave do HTTP), `DE
 | `slow` | Cada chamada de entrada demora 10 ms, para a parada cair no meio de `type`, `drag` e `key` com `repeat` |
 | `drift` | O ponteiro lido fica 10 pontos longe do último enviado, como se a pessoa tivesse mexido o mouse |
 | `uslayout` | `type_text` devolve `unsupported` para o que não é ASCII, como o Wayland com layout US |
+| `headless` | Sessão sem tela: `status` responde e o resto devolve `unsupported` |
 
 Pasta de estado: `~/Library/Application Support/deskgrip` no macOS, `%LOCALAPPDATA%\deskgrip` no Windows, `$XDG_STATE_HOME/deskgrip` (ou `~/.local/state/deskgrip`) no Linux. Criada com permissão 0700 no Unix. Guarda `actions.jsonl`, `STOP` e `http.key`.
 
@@ -294,7 +292,7 @@ Pasta de estado: `~/Library/Application Support/deskgrip` no macOS, `%LOCALAPPDA
 - **Thread principal**: com o recurso `overlay` ligado e sessão com janela, roda o laço do `eframe` (no macOS ele só pode morar ali). Sem isso, só espera o servidor terminar.
 - **Tokio** em `current_thread`, numa thread própria: a `rmcp`, no stdio ou no HTTP. Com uma thread só no protocolo, as tarefas que a `rmcp` cria por pedido começam na ordem em que os pedidos foram lidos.
 - **Desktop**: uma thread do sistema, dona do `Dispatcher`, lê uma fila `mpsc`. `call_tool` põe o pedido na fila na primeira linha, antes de qualquer `await`, e espera a resposta por um canal de uso único. Sem `Mutex` e sem `spawn_blocking`: a fila dá exclusão e ordem, e nenhuma chamada ao sistema roda na thread do Tokio.
-- **Entre elas**: `overlay.rs` recebe `CursorEvent { MoveTo(Point), Hide, Show, Quit }` por canal. A tecla de emergência chama `stop::trigger` direto, sem passar pela fila, senão ela esperaria a ação que quer parar. Entrada padrão fechada encerra o processo e fecha a janela do cursor.
+- **Entre elas**: `overlay.rs` guarda num `Mutex` o lugar pedido e o lugar em que a janela está. A thread do desktop pede com `move_to`, `hide` e `show` e, antes de clicar ou capturar, espera com `rest` a janela parar. A tecla de emergência chama `stop::trigger` direto, sem passar pela fila, senão ela esperaria a ação que quer parar. Entrada padrão fechada encerra o processo e fecha a janela do cursor.
 
 ## Decisões
 
@@ -407,7 +405,7 @@ O que este plano supõe sem ter medido, quem confere primeiro e o que acontece s
 | Clique fora da imagem | `invalid_argument` com o tamanho da imagem atual |
 | Árvore enorme | Corta em `max_nodes` e diz quantos ficaram de fora |
 | Texto com quebra de linha em `type` | Vira a tecla Enter; documentado |
-| Janela do cursor não sobe (sem tela, Wayland, sem GPU) | O servidor segue sem ela; o cursor vai na imagem; `status` mostra `indisponível` com o motivo |
+| Janela do cursor não sobe (sem tela, Wayland, sem GPU) | O servidor segue sem ela; o cursor vai na imagem; `status` diz o motivo |
 | Tecla de emergência já usada por outro programa | Aviso no erro padrão e em `status`; `deskgrip stop` continua valendo |
 | Cliente fecha a conexão | Entrada padrão fechada: solta tudo, fecha a janela do cursor, sai com 0 |
 | Dois servidores abertos | Os dois funcionam; o arquivo `STOP` para os dois |
