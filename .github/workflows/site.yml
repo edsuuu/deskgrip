@@ -1,0 +1,35 @@
+name: Tela da página
+
+on:
+  push:
+    branches: [work/build]
+    paths: ["site/**", "qa/site.mjs", "qa/palco.mjs", ".github/workflows/site.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  screens:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: node qa/palco.mjs --conferir
+      - run: npm install --no-save --no-package-lock playwright@1.66.1 axe-core@4.14.1
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: |
+          python3 -m http.server 4322 --bind 127.0.0.1 --directory site > /dev/null 2>&1 &
+          node qa/site.mjs fotos
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: fotos
+          path: fotos
+          retention-days: 14
