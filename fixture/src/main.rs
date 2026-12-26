@@ -11,6 +11,7 @@ use egui::{Event, PointerButton, Rect, Response, Ui, ViewportBuilder, ViewportId
 
 const ITEMS: usize = 50;
 const ROW: f32 = 20.0;
+const REFRESH: Duration = Duration::from_millis(250);
 const LATE: Duration = Duration::from_secs(1);
 const BUTTONS: [(PointerButton, &str); 3] = [
     (PointerButton::Primary, "left"),
@@ -74,6 +75,8 @@ impl eframe::App for Fixture {
         self.second(ui.ctx());
         self.print_keys(ui);
         self.print_rects(ui);
+        // Mudar a janela de lugar por fora nem sempre pede um quadro novo.
+        ui.ctx().request_repaint_after(REFRESH);
     }
 }
 
