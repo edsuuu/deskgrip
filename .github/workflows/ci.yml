@@ -99,6 +99,12 @@ jobs:
             target
           key: ${{ steps.cache.outputs.cache-primary-key }}
 
+      # O terminal do próprio executor fica por cima da janela de teste.
+      - name: Tirar da frente as janelas do executor
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: (New-Object -ComObject Shell.Application).MinimizeAll()
+
       # Sem as permissões do sistema ele não sai com 0, e a suíte nem começa.
       - id: doctor
         name: deskgrip doctor
@@ -184,7 +190,7 @@ jobs:
       - run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            at-spi2-core dbus grim libxkbcommon-dev libxkbcommon-x11-0 mesa-vulkan-drivers sway \
+            at-spi2-core dbus grim libxkbcommon-dev libxkbcommon-x11-0 mesa-vulkan-drivers pipewire sway \
             xdg-desktop-portal xdg-desktop-portal-wlr
       - run: cargo build --workspace --release --bins --test wayland_a11y --locked
       - run: |
@@ -192,6 +198,8 @@ jobs:
           export WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman
           cat > session.sh <<'SESSION'
           dbus-update-activation-environment WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_RUNTIME_DIR
+          # Sem ele o portal do Sway sai ao abrir.
+          pipewire &
           /usr/libexec/at-spi-bus-launcher --launch-immediately &
           sleep 2
           dbus-send --session --print-reply --dest=org.a11y.Bus /org/a11y/bus \

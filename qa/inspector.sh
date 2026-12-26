@@ -19,6 +19,10 @@ elif [[ ${DESKGRIP_E2E:-} != 1 ]]; then
   echo "isto captura a tela; use DESKGRIP_E2E=1 numa máquina de teste, ou DESKGRIP_PLATFORM=fake" >&2
   exit 1
 fi
+# No Linux é por estas que o servidor acha a tela.
+for name in DISPLAY WAYLAND_DISPLAY XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS; do
+  if [[ -n ${!name:-} ]]; then server+=(-e "$name=${!name}"); fi
+done
 
 inspect() {
   npx -y @modelcontextprotocol/inspector@2.20.0 --cli "$@"
