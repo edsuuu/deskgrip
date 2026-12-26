@@ -141,7 +141,7 @@ pub fn rest() -> Option<Point> {
     }
 }
 
-/// Se a pessoa vê o cursor na tela. Com `false`, ele é desenhado na imagem.
+/// Se há janela. O motivo de não haver sai em `report`.
 pub fn available() -> bool {
     state().window.is_ok()
 }
@@ -633,5 +633,20 @@ mod window {
             }
             std::fs::remove_dir_all(&home).unwrap();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn without_a_window_nobody_waits_and_the_reason_is_told() {
+        quit();
+        run(Err("desligado".to_owned()));
+        move_to(Point { x: 1.0, y: 1.0 });
+        assert!(!available() && rest().is_none());
+        let report = report();
+        assert_eq!(report.matches("desligado").count(), 2, "{report}");
     }
 }

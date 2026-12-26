@@ -322,15 +322,18 @@ impl Ctx {
         self.check_stop()?;
         let view = self.view()?;
         let pointer = shot.cursor.then(|| self.desktop.pointer()).transpose()?;
-        let on_screen = pointer.is_some_and(is_shown_at);
-        if pointer.is_none() {
-            overlay::hide();
+        // A pessoa pode ter mexido o mouse desde a última ação.
+        match pointer {
+            Some(pointer) => overlay::move_to(pointer),
+            None => overlay::hide(),
         }
         let bitmap = self.frame();
         overlay::show();
         let mut bitmap = bitmap?;
         self.seen = Some(bitmap.thumbnail()?);
-        if !on_screen && let Some((x, y)) = pointer.and_then(|pointer| view.to_image(pointer)) {
+        // Também com a janela na tela, no mesmo lugar: ela pode não ter aparecido, e o
+        // modelo ficaria sem saber onde está o ponteiro.
+        if let Some((x, y)) = pointer.and_then(|pointer| view.to_image(pointer)) {
             cursor::draw(&mut bitmap, x, y);
         }
         Ok(Picture {
@@ -529,23 +532,6 @@ impl Dispatcher {
         }
         Ok(output.text)
     }
-}
-
-/// Se a janela do cursor está no ponteiro. A pessoa pode ter mexido o mouse desde
-/// a última ação: aí a janela vai até ele. A posição lida vem arredondada.
-fn is_shown_at(pointer: Point) -> bool {
-    let is_near = || {
-        overlay::rest()
-            .is_some_and(|tip| (tip.x - pointer.x).abs() < 2.0 && (tip.y - pointer.y).abs() < 2.0)
-    };
-    if !overlay::available() {
-        return false;
-    }
-    if is_near() {
-        return true;
-    }
-    overlay::move_to(pointer);
-    is_near()
 }
 
 fn wants_image(tool: &Tool, args: &Args) -> bool {
