@@ -2,19 +2,20 @@ name: CI
 
 on:
   push:
-    branches: [work/build]
+    branches: [main, work/build]
     # Os minutos do repositório são limitados: documento e página não compilam nada.
-    paths-ignore:
+    paths-ignore: &documents
       - "docs/**"
-      - "*.md"
+      - "**/*.md"
       - "site/**"
       - "qa/site.mjs"
       - "LICENSE"
       - "NOTICE"
       - ".github/ISSUE_TEMPLATE/**"
-      - ".github/PULL_REQUEST_TEMPLATE.md"
       - ".github/workflows/pages.yml"
       - ".github/workflows/site.yml"
+  pull_request:
+    paths-ignore: *documents
 
 permissions:
   contents: read
@@ -49,8 +50,10 @@ jobs:
       - run: cargo test -p deskgrip --no-default-features --locked
 
   # Tudo sai da mesma compilação de release: o executável testado é o entregue.
+  # Pull request para no `check`: os três sistemas só rodam no que já entrou.
   real:
     name: real (${{ matrix.os }})
+    if: github.event_name == 'push'
     strategy:
       fail-fast: false
       matrix:
@@ -161,7 +164,7 @@ jobs:
   # A segunda janela é menor: a moldura deixa todos os quadros do mesmo tamanho.
   evidencia:
     needs: real
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && github.event_name == 'push' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -184,7 +187,7 @@ jobs:
   # Só tenta: o Wayland é declarado, não prometido. Nada aqui concede permissão.
   wayland:
     needs: real
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && github.event_name == 'push' }}
     continue-on-error: true
     runs-on: ubuntu-24.04
     timeout-minutes: 30

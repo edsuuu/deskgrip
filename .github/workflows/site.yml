@@ -2,8 +2,10 @@ name: Tela da página
 
 on:
   push:
-    branches: [work/build]
-    paths: ["site/**", "qa/site.mjs", "qa/palco.mjs", ".github/workflows/site.yml"]
+    branches: [main, work/build]
+    paths: &page ["site/**", "qa/site.mjs", "qa/palco.mjs", ".github/workflows/site.yml"]
+  pull_request:
+    paths: *page
 
 permissions:
   contents: read
