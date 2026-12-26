@@ -84,24 +84,22 @@ fn twin_windows_have_an_unknown_place() {
 
     let list = server.call("windows", json!({"action": "list"})).text;
     println!("{list}");
-    let twins: Vec<&str> = list.lines().filter(|line| line.contains(TITLE)).collect();
-    assert_eq!(twins.len(), 2, "{list}");
-    let mut trees = String::new();
-    for twin in twins {
-        assert!(twin.contains(" · lugar desconhecido"), "{twin}");
-        let id = twin.split(' ').next();
-        let screen = server.call("screen", json!({"window": id})).text;
-        println!("{screen}");
-        assert!(
-            screen.starts_with("unsupported: não pude determinar o lugar da janela"),
-            "{screen}"
-        );
-        trees.push_str(&server.call("tree", json!({"window": id})).text);
-    }
-    println!("{trees}");
+    // Sem saber qual é, também não há título: a janela se acha pelo programa e pelo id.
+    let window = list.lines().find(|line| line.contains(" · fixture ("));
+    let window = window.unwrap_or_else(|| panic!("{list}"));
+    assert!(window.contains(" · lugar desconhecido"), "{window}");
+    let id = window.split(' ').next();
+    let screen = server.call("screen", json!({"window": id})).text;
+    println!("{screen}");
     assert!(
-        trees.contains("button \"Somar\" lugar desconhecido"),
-        "{trees}"
+        screen.starts_with("unsupported: não pude determinar o lugar da janela"),
+        "{screen}"
+    );
+    let tree = server.call("tree", json!({"window": id})).text;
+    println!("{tree}");
+    assert!(
+        tree.contains("button \"Somar\" lugar desconhecido"),
+        "{tree}"
     );
 }
 
