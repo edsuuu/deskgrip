@@ -96,3 +96,15 @@ Vale o que está aqui quando o plano disser outra coisa.
 | Num lote, `view` vai no lote; no passo é recusado | O número muda no meio do lote e quem monta a chamada não tem como saber o próximo |
 | `status` e `doctor` dizem quais ferramentas ainda não existem | O desktop simulado já sabe fazer tudo; sem isso a tabela prometeria o que responde `not_implemented` |
 | Compilar no Linux pede `libxkbcommon-dev` | A `xa11y` liga com a `libxkbcommon`. O `cargo check` de outro sistema não acusa, porque não chega a ligar |
+
+### Primeira execução do CI (51871185897, commit `0d2e579`)
+
+| Job | Resultado |
+|---|---|
+| `check` | Verde |
+| `doctor-macos` | Saiu com 0: Acessibilidade e Gravação de Tela já liberadas no executor. A aposta da herança de permissão se confirmou, e nada escreveu no banco do TCC |
+| `real (macos-26)` | Verde: clique na janela de teste e imagem nova com o cursor, a 1024 × 768 e escala 1 |
+| `real (windows-latest)` | Verde, a 100% de escala. Levou 26 minutos, quase tudo compilação sem cache |
+| `real (ubuntu-24.04)` | Vermelho: `a janela de teste não disse fixture: click Somar left 1` |
+
+A falha do Ubuntu é do teste, não do clique. O gerenciador de janelas pôs a moldura depois do primeiro quadro, a janela andou 1 × 20 pixels e o teste clicou pela posição antiga. Agora ele espera a janela parar de falar e usa a última posição. A mesma saída mostrou dois retângulos errados da janela de teste, `Itens` e `Desligado`, também corrigidos. A correção vai no push da etapa 2: até lá, o Linux fica "não testado".
