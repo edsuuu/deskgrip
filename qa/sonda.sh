@@ -4,6 +4,9 @@ sleep 2
 dbus-send --session --print-reply --dest=org.a11y.Bus /org/a11y/bus org.freedesktop.DBus.Properties.Set \
   string:org.a11y.Status string:IsEnabled variant:boolean:true
 echo "DISPLAY=$DISPLAY"; swaymsg -t get_version; swaymsg -t get_seats
+DESKGRIP_E2E=1 cargo test --workspace --release --test wayland_a11y -- --ignored --test-threads=1 --nocapture
+echo "testes: $?"
+[ -n "$SO_O_TESTE" ] && { swaymsg exit; exit; }
 fixture=target/release/fixture
 $fixture > f1.log 2>&1 &
 sleep 4
@@ -30,14 +33,14 @@ a = Gtk.Application(application_id="a.b.c"); a.connect("activate", go); a.run()
 PY
 GDK_BACKEND=wayland /usr/bin/python3 gtk4.py &
 cat > qt.py <<'PY'
-from PyQt5.QtWidgets import *
+from PyQt6.QtWidgets import *
 a = QApplication([]); keep = []
 for title in ["Qt A", "Flutua Qt B"]:
     w = QWidget(); w.setWindowTitle(title); w.resize(300, 200); w.move(100, 70)
     b = QPushButton("Botao " + title, w); b.move(50, 60); w.show(); keep.append(w)
 a.exec()
 PY
-QT_QPA_PLATFORM=wayland QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 /usr/bin/python3 qt.py &
+QT_QPA_PLATFORM=wayland QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1 QT_ACCESSIBILITY=1 /usr/bin/python3 qt.py &
 google-chrome --no-sandbox --no-first-run --user-data-dir=$PWD/perfil --ozone-platform=wayland \
   --force-renderer-accessibility 'data:text/html,<title>Pagina</title><button style="position:absolute;left:50px;top:60px">Botao Web</button>' > chrome.log 2>&1 &
 sleep 15
@@ -69,21 +72,26 @@ def walk(n):
 walk(json.loads(subprocess.check_output(["swaymsg", "-t", "get_tree", "-r"])))
 PY
 /usr/bin/python3 nodes.py; timeout 60 /usr/bin/python3 dump.py
-echo "== cursor"
-at() { /usr/bin/python3 - "$1" <<'PY'
-import json, subprocess, sys
-def walk(n):
-    if n.get("name") == "deskgrip Fixture" and n.get("shell") == sys.argv[1]:
-        print(int(n["rect"]["x"] + n["window_rect"]["x"] + 250), int(n["rect"]["y"] + n["window_rect"]["y"] + 26))
-    for c in n["nodes"] + n["floating_nodes"]: walk(c)
-walk(json.loads(subprocess.check_output(["swaymsg", "-t", "get_tree", "-r"])))
+cat > ask.py <<'PY'
+import json, subprocess
+p = subprocess.Popen(["target/release/deskgrip", "serve"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+def ask(i, method, params):
+    p.stdin.write(json.dumps({"jsonrpc": "2.0", "id": i, "method": method, "params": params}) + "\n"); p.stdin.flush()
+    return json.loads(p.stdout.readline())
+ask(0, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "sonda", "version": "1"}})
+p.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
+def call(tool, **args):
+    r = ask(1, "tools/call", {"name": tool, "arguments": args})
+    print("==", tool, args); print(r["result"]["content"][0]["text"] if "result" in r else r)
+call("status")
+call("windows", action="list")
+for title in ["Gtk3 A", "Flutua Gtk3 B", "Flutua Gtk4", "Qt A", "Flutua Qt B", "Pagina"]:
+    call("tree", window=title, selector="button")
+call("tree", app="gtk3.py", selector="button")
+call("tree", app="gtk3.py")
+call("click", window="Gtk3 A", target="button[name='Botao Gtk3 A']")
+call("click", window="Flutua Gtk3 B", target="button[name='Botao Flutua Gtk3 B']")
 PY
-}
-click() { swaymsg "seat - cursor set $1 $2, seat - cursor press button1"; sleep 0.3; swaymsg "seat - cursor release button1"; sleep 1; }
-click $(at xdg_shell); grep click f1.log; echo "sem ponteiro: $?"
-wlrctl pointer move 1 1; swaymsg -t get_seats
-click $(at xdg_shell); grep click f1.log; echo "depois do wlrctl: $?"
-swaymsg "seat - cursor set $(at xdg_shell)"; wlrctl pointer click left; sleep 1; grep click f1.log; echo "clique do wlrctl: $?"
-click $(at xwayland); grep click f2.log; echo "xwayland: $?"
-tail -5 chrome.log
+timeout 120 /usr/bin/python3 ask.py
+ls -l /dev/uinput
 swaymsg exit
