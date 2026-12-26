@@ -30,14 +30,3 @@ jobs:
             echo "exec bash $PWD/qa/sonda.sh > $PWD/session.log 2>&1"; } > sway.conf
           timeout 400 dbus-run-session -- sway --config sway.conf || true
           cat session.log
-      - if: ${{ !cancelled() }}
-        run: |
-          echo "== como era antes da correção"
-          git fetch --depth 1 origin main
-          git checkout FETCH_HEAD -- src
-          cargo build --workspace --release --bins --test wayland_a11y
-          export XDG_RUNTIME_DIR=$(mktemp -d) XDG_CURRENT_DESKTOP=sway
-          export WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman SO_O_TESTE=1
-          echo "exec bash $PWD/qa/sonda.sh > $PWD/session.log 2>&1" > sway.conf
-          timeout 400 dbus-run-session -- sway --config sway.conf || true
-          cat session.log
