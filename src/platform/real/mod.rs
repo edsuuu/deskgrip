@@ -1,0 +1,152 @@
+//! O desktop de verdade, sobre a `xa11y`. Só esta pasta a conhece.
+
+use super::{
+    AppInfo, Bitmap, Button, Chord, Desktop, ElementAction, Found, Monitor, Node, Point, Rect,
+    Scope, Session, WindowAction, WindowInfo,
+};
+use crate::error::{Code, Error};
+
+mod apps;
+mod capture;
+mod clipboard;
+mod element;
+mod input;
+mod monitors;
+mod session;
+mod tree;
+mod windows;
+
+#[derive(Default)]
+pub struct RealDesktop {
+    input: Option<xa11y::InputSim>,
+    /// A última posição enviada: é a única que há no Wayland.
+    last_sent: Option<Point>,
+}
+
+impl RealDesktop {
+    pub fn new() -> Self {
+        monitors::prepare();
+        Self::default()
+    }
+}
+
+impl Desktop for RealDesktop {
+    fn session(&mut self) -> Session {
+        session::read()
+    }
+
+    fn monitors(&mut self) -> Result<Vec<Monitor>, Error> {
+        monitors::list()
+    }
+
+    fn capture(&mut self, area: Rect) -> Result<Bitmap, Error> {
+        capture::area(area)
+    }
+
+    fn pointer(&mut self) -> Result<Point, Error> {
+        input::pointer(self.last_sent)
+    }
+
+    fn move_pointer(&mut self, to: Point) -> Result<(), Error> {
+        input::move_pointer(self, to)
+    }
+
+    fn click(
+        &mut self,
+        at: Point,
+        button: Button,
+        count: u8,
+        held: &[String],
+    ) -> Result<(), Error> {
+        input::click(self, at, button, count, held)
+    }
+
+    fn button_down(&mut self, _button: Button) -> Result<(), Error> {
+        Err(Error::not_implemented("apertar o botão"))
+    }
+
+    fn button_up(&mut self, _button: Button) -> Result<(), Error> {
+        Err(Error::not_implemented("soltar o botão"))
+    }
+
+    fn scroll(&mut self, _at: Point, _dx: f64, _dy: f64) -> Result<(), Error> {
+        Err(Error::not_implemented("rolar"))
+    }
+
+    fn type_text(&mut self, _text: &str) -> Result<(), Error> {
+        Err(Error::not_implemented("digitar"))
+    }
+
+    fn key(&mut self, _chord: &Chord) -> Result<(), Error> {
+        Err(Error::not_implemented("o atalho"))
+    }
+
+    /// O clique da `xa11y` já solta o que aperta, inclusive quando falha; nada
+    /// mais fica apertado até `button_down` e `key` existirem.
+    fn release_all(&mut self) {}
+
+    fn tree(&mut self, _scope: &Scope, _depth: usize, _max_nodes: usize) -> Result<Node, Error> {
+        tree::read()
+    }
+
+    fn locate(&mut self, _scope: &Scope, _selector: &str) -> Result<Vec<Found>, Error> {
+        element::locate()
+    }
+
+    fn perform(
+        &mut self,
+        _scope: &Scope,
+        _selector: &str,
+        _action: ElementAction,
+    ) -> Result<(), Error> {
+        element::perform()
+    }
+
+    fn windows(&mut self) -> Result<Vec<WindowInfo>, Error> {
+        windows::list()
+    }
+
+    fn window(&mut self, _id_or_title: &str, _action: WindowAction) -> Result<(), Error> {
+        windows::act()
+    }
+
+    fn apps(&mut self) -> Result<Vec<AppInfo>, Error> {
+        apps::list()
+    }
+
+    fn open_app(&mut self, _name_or_path: &str, _args: &[String]) -> Result<AppInfo, Error> {
+        apps::open()
+    }
+
+    fn quit_app(&mut self, _name: &str) -> Result<(), Error> {
+        apps::quit()
+    }
+
+    fn clipboard_text(&mut self) -> Result<String, Error> {
+        clipboard::read()
+    }
+
+    fn set_clipboard_text(&mut self, _text: &str) -> Result<(), Error> {
+        clipboard::write()
+    }
+}
+
+/// O erro da biblioteca no código do contrato, com o texto dela na mensagem.
+fn translate(error: xa11y::Error) -> Error {
+    use xa11y::Error as Native;
+    let code = match &error {
+        // No Windows a xa11y usa este erro para janela com privilégio maior.
+        Native::PermissionDenied { .. } if cfg!(windows) => Code::BlockedBySystem,
+        Native::PermissionDenied { .. } => Code::PermissionDenied,
+        Native::SelectorNotMatched { .. } | Native::ElementStale { .. } => Code::NotFound,
+        Native::Timeout { .. } => Code::Timeout,
+        Native::InvalidSelector { .. } | Native::InvalidActionData { .. } => Code::InvalidArgument,
+        Native::Unsupported { .. }
+        | Native::ActionNotSupported { .. }
+        | Native::TextValueNotSupported
+        | Native::NoElementBounds
+        | Native::AccessibilityNotEnabled { .. } => Code::Unsupported,
+        _ => Code::Platform,
+    };
+    Error::new(code, error.to_string())
+}
