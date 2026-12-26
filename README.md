@@ -56,6 +56,8 @@ Claude Desktop, Cursor e outros que leem `mcpServers`:
 
 **Para registrar o simulado, a variável vai na configuração do cliente**, com `-e DESKGRIP_PLATFORM=fake` depois do nome no Claude Code ou `"env": {"DESKGRIP_PLATFORM": "fake"}` no bloco acima. Vários clientes não repassam o ambiente do terminal ao servidor: definida só no terminal, a variável se perde e o deskgrip abre o computador de verdade. A ferramenta `status` mostra `Desktop simulado` quando é ele.
 
+No Linux, um cliente que não repassa o ambiente também esconde a tela do servidor, e as ferramentas respondem `unsupported: esta sessão não tem tela`. Ponha na mesma configuração `DISPLAY` e `DBUS_SESSION_BUS_ADDRESS`, com os valores que `echo` mostra no terminal; no Wayland, também `WAYLAND_DISPLAY` e `XDG_RUNTIME_DIR`.
+
 ## Permissões
 
 `deskgrip doctor` mostra o que falta e onde liberar, e sai com 0 quando ver e agir estão liberados. Dentro do cliente, a ferramenta `status` diz o mesmo.

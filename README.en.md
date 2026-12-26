@@ -33,7 +33,7 @@ claude mcp add --scope user deskgrip -- /path/to/deskgrip
 {"mcpServers": {"deskgrip": {"command": "/path/to/deskgrip", "args": []}}}
 ```
 
-To register the simulated desktop, set `DESKGRIP_PLATFORM=fake` in the client's own configuration (`-e` after the name in Claude Code, `"env"` in the JSON). Many clients do not pass the terminal's environment on, and without the variable deskgrip opens the real computer.
+To register the simulated desktop, set `DESKGRIP_PLATFORM=fake` in the client's own configuration (`-e` after the name in Claude Code, `"env"` in the JSON). Many clients do not pass the terminal's environment on, and without the variable deskgrip opens the real computer. On Linux such clients also need `DISPLAY` and `DBUS_SESSION_BUS_ADDRESS` there (plus `WAYLAND_DISPLAY` and `XDG_RUNTIME_DIR` on Wayland).
 
 `deskgrip doctor` tells which system permissions are missing and where to grant them. `Ctrl+Alt+Shift+Esc` or `deskgrip stop` stops everything; only `deskgrip resume`, in a terminal, resumes. An agent that also has a terminal can run that command.
 
