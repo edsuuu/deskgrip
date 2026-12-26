@@ -140,6 +140,7 @@ pub struct Node {
     pub role: String, pub name: String, pub value: String,
     pub states: Vec<String>,            // disabled, focused, checked, expanded, selected, offscreen
     pub bounds: Option<Rect>, pub children: Vec<Node>,
+    pub cut: Option<usize>,             // quantos filhos ficaram de fora; Some(0): há mais, sem conta
 }
 pub struct Found { pub role: String, pub name: String, pub bounds: Option<Rect> }
 
@@ -166,7 +167,8 @@ pub trait Desktop: Send {
     fn key(&mut self, chord: &Chord) -> Result<(), Error>;
     fn release_all(&mut self);
 
-    fn tree(&mut self, scope: &Scope, depth: usize, max_nodes: usize) -> Result<Node, Error>;
+    fn tree(&mut self, scope: &Scope, selector: Option<&str>, depth: usize, max_nodes: usize)
+        -> Result<Vec<Node>, Error>;    // uma raiz sem seletor; uma por resultado com ele
     fn locate(&mut self, scope: &Scope, selector: &str) -> Result<Vec<Found>, Error>;
     fn perform(&mut self, scope: &Scope, selector: &str, action: ElementAction) -> Result<(), Error>;
 
@@ -248,7 +250,7 @@ Quinze, com nomes curtos em inglês e descrição em inglês (é o que os modelo
 | `status` | | | Sessão, permissões, bloqueio, parada, monitores, vista atual, tabela do que há, versão |
 | `screen` | | `monitor` (índice), `window` (id ou trecho do título), `region` (`x`, `y`, `width`, `height` em pixels da última imagem), `view`, `max_edge`, `format` (`jpeg`\|`png`), `cursor` (padrão `true`) | Imagem e a linha `vista N · imagem LxA = desktop X,Y LxA`. Define a vista e soma 1 no número dela |
 | `tree` | | `app`, `window`, `selector`, `depth` (12), `max_nodes` (400) | Texto indentado: `papel "nome" = valor [estados] @x,y LxA`, retângulo em pixels da vista, com `vista N` na primeira linha; aviso de corte |
-| `wait` | | `for` (`change`\|`stable`\|`text`\|`element`\|`gone`\|`ms`), `text`, `target`, `ms`, `timeout_ms` (5000) | Texto com o tempo esperado e a imagem |
+| `wait` | | `for` (`change`\|`stable`\|`text`\|`element`\|`gone`\|`ms`), `text`, `target`, `ms`, `timeout_ms` (5000) | Texto com o tempo esperado e a imagem. `change` conta a partir da última imagem enviada; se algo agiu depois dela sem mandar imagem, a partir de agora |
 | `click` | sim | `x`, `y` ou `target`; `view`; `button`; `count` (1 a 3); `held` | Texto e imagem |
 | `move` | sim | `x`, `y` ou `target`; `view` | Texto e imagem |
 | `drag` | sim | `from` e `to`, cada um `{x, y}` ou `{target}`; `view`; `duration_ms` (400) | Texto e imagem |
@@ -265,7 +267,7 @@ Quinze, com nomes curtos em inglês e descrição em inglês (é o que os modelo
 
 `view` é o número da vista de onde saíram os pixels. É obrigatório no HTTP em toda chamada que leva pixel: `x` e `y`, `from` e `to` com pixel, `region`, e `batch` que tenha um passo assim. Chamada só com `target` não precisa. Num lote o `view` é o do lote, e os passos não levam o seu; depois de um passo `screen`, os passos seguintes usam a vista nova, porque o lote roda inteiro sem outro cliente no meio.
 
-Entrada longa: `type` corta o texto em pedaços de até 20 caracteres sem partir grafema (`domain/keys.rs`, com `unicode-segmentation`) e chama `Desktop::type_text` uma vez por pedaço; `drag` chama `move_pointer`, `button_down`, `move_pointer` em passos ao longo de `duration_ms` e `button_up`; `key` com `repeat` chama `Desktop::key` uma volta por vez. Antes de cada pedaço, passo e volta, `Ctx::check_stop`. O tamanho do pedaço é uma constante com nome (`TYPE_CHUNK`), para diminuir se algum sistema digitar devagar demais para os 200 ms.
+Entrada longa: `type` corta o texto em pedaços de até 20 caracteres (8 no Windows, onde a `xa11y` espera 10 ms por caractere; o texto inteiro no Wayland, para a recusa sair antes da primeira tecla) sem partir grafema (`domain/keys.rs`, com `unicode-segmentation`) e chama `Desktop::type_text` uma vez por pedaço; `drag` chama `move_pointer`, `button_down`, `move_pointer` em passos ao longo de `duration_ms` e `button_up`; `key` com `repeat` chama `Desktop::key` uma volta por vez. Antes de cada pedaço, passo e volta, `Ctx::check_stop`. O tamanho do pedaço é uma constante com nome (`TYPE_CHUNK`), para diminuir se algum sistema digitar devagar demais para os 200 ms.
 
 Os esquemas e os limites de `tree` tomam como referência o servidor MCP da própria `xa11y` (`xa11y-0.17.0/src/mcp/tools.rs`, MIT): ele já resolveu nomes de argumento e cortes da árvore para os mesmos modelos.
 

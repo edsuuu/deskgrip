@@ -108,3 +108,35 @@ Vale o que está aqui quando o plano disser outra coisa.
 | `real (ubuntu-24.04)` | Vermelho: `a janela de teste não disse fixture: click Somar left 1` |
 
 A falha do Ubuntu é do teste, não do clique. O gerenciador de janelas pôs a moldura depois do primeiro quadro, a janela andou 1 × 20 pixels e o teste clicou pela posição antiga. Agora ele espera a janela parar de falar e usa a última posição. A mesma saída mostrou dois retângulos errados da janela de teste, `Itens` e `Desligado`, também corrigidos. A correção vai no push da etapa 2: até lá, o Linux fica "não testado".
+
+## 25/12/2026, etapa 2: ver, esperar, mouse, teclado e árvore
+
+### Mudanças em arquivo congelado
+
+| Arquivo | O que mudou | Por quê |
+|---|---|---|
+| `platform/mod.rs` | `tree` recebe o seletor e devolve uma lista; `Node` ganhou `cut`; `find_window` e `MAX_CANDIDATES` moram aqui | O argumento `selector` de `tree` não tinha como chegar ao sistema, e o aviso de corte precisa saber o que ficou de fora. Simulado e real escolhem a janela pela mesma regra |
+| `platform/fake.rs` | O monitor da esquerda fica sempre em 1x; `tree` com seletor e corte | Sem isso não havia como provar dois monitores com escalas diferentes |
+| `dispatch.rs` | A imagem leva o formato; `Ctx` guarda a última imagem enviada, reduzida; `only` e `move_pointer` | `screen` com PNG, `wait` com `change`, e `ambiguous` com candidatos numa função só para todas as ferramentas |
+| `mcp.rs`, `tools/mod.rs` | Tipo da imagem na resposta; ligação das ferramentas; recusa de argumentos que não combinam | Consequência das linhas de cima |
+| `tests/common/` | `Shown` (pixel de um retângulo) e a trava `DESKGRIP_E2E` | Eram de `real_thread` e agora servem às quatro suítes reais |
+| `ci.yml` | Liga `org.a11y.Status.IsEnabled` na sessão do Ubuntu | O AccessKit só publica a árvore com a acessibilidade ligada. É a saída prevista no plano |
+
+### Escolhas desta etapa
+
+| Decisão | Por quê |
+|---|---|
+| `wait` com `change` compara com a última imagem que o cliente recebeu | A mudança que aconteceu entre a imagem e o pedido não se perde |
+| `screen` com `window` corta o retângulo no monitor em que a janela mais aparece | A captura fora da tela falha no X11 |
+| Janela coberta: a imagem mostra o que está na tela e a resposta avisa quem cobre | Trazer a janela para a frente mudaria o foco sem o cliente pedir |
+| `type` com `app` ou `window` é recusado com `unsupported` se a janela não estiver em foco | O teclado vai para a janela em foco: o texto cairia em outro programa |
+| `TYPE_CHUNK` é 8 no Windows | A `xa11y` espera 10 ms por caractere ali; com 20, a parada passaria dos 200 ms |
+| No Wayland o texto vai inteiro numa chamada | A `xa11y` confere o layout antes da primeira tecla. Em pedaços, metade do texto sairia antes da recusa. Custo: a parada não corta o texto no meio |
+| No X11 o caractere fora do layout usa uma tecla vazia do mapa, devolvida no `Drop` | Tecla em uso não é tocada. Se o processo for morto à força no meio, a tecla fica com o caractere até a sessão reabrir |
+| `drag` segura 200 ms depois de apertar e antes de soltar | Programa que decide o arrasto por tempo perde o gesto rápido demais |
+| Uma linha de `scroll` é um passo da roda da `xa11y` | Quantas linhas de texto o passo anda é de cada programa |
+| `release_all` só solta o que este servidor pode ter apertado | A pessoa pode estar segurando uma modificadora dela |
+| `windows::list` real veio da etapa 3 para cá | `screen` com `window` depende dela. As ações sobre janela continuam na etapa 3 |
+| Árvore: valor de campo de senha não sai | A `xa11y` diz quando o campo é de senha |
+
+Do servidor MCP da `xa11y` (`src/mcp/tools.rs` da 0.17.0, MIT) vieram só a ideia dos nomes de argumento e dos limites da árvore. Nenhum código foi copiado; o `NOTICE` da etapa de publicação deve citar a referência.
