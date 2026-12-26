@@ -24,7 +24,7 @@ pub fn draw(bitmap: &mut Bitmap, x: f64, y: f64) {
     let (left, top) = (x.floor() as i64, y.floor() as i64);
     for row in (top - 2).max(0)..(top + 24).min(i64::from(bitmap.height)) {
         for column in (left - 2).max(0)..(left + 24).min(i64::from(bitmap.width)) {
-            let (fill, outline) = coverage(column as f64 - x, row as f64 - y);
+            let (fill, outline) = coverage(column as f64 - x, row as f64 - y, 1.0);
             let start = (row as usize * bitmap.width as usize + column as usize) * 4;
             for (channel, value) in bitmap.rgba[start..start + 3].iter_mut().enumerate() {
                 let mixed = f64::from(*value) * (1.0 - fill - outline)
@@ -36,11 +36,32 @@ pub fn draw(bitmap: &mut Bitmap, x: f64, y: f64) {
     }
 }
 
-/// Quanto do pixel é recheio e quanto é contorno, de 0 a 1.
-fn coverage(x: f64, y: f64) -> (f64, f64) {
+/// A seta sozinha num quadrado transparente, com a ponta em (`tip`, `tip`) pontos
+/// e `scale` pixels por ponto.
+pub fn sprite(side: u32, tip: f64, scale: f64) -> Bitmap {
+    let mut rgba = Vec::with_capacity(side as usize * side as usize * 4);
+    for index in 0..side * side {
+        let at = |pixel: u32| f64::from(pixel) / scale - tip;
+        let (fill, outline) = coverage(at(index % side), at(index / side), 1.0 / scale);
+        let alpha = fill + outline;
+        for channel in 0..3 {
+            let mixed = f64::from(FILL[channel]) * fill + f64::from(OUTLINE[channel]) * outline;
+            rgba.push(if alpha > 0.0 { mixed / alpha } else { 0.0 }.round() as u8);
+        }
+        rgba.push((alpha * 255.0).round() as u8);
+    }
+    Bitmap {
+        width: side,
+        height: side,
+        rgba,
+    }
+}
+
+/// Quanto de um pixel deste tamanho é recheio e quanto é contorno, de 0 a 1.
+fn coverage(x: f64, y: f64, size: f64) -> (f64, f64) {
     let (mut fill, mut outline) = (0, 0);
     for index in 0..SAMPLES * SAMPLES {
-        let step = |position: i32| (f64::from(position) + 0.5) / f64::from(SAMPLES);
+        let step = |position: i32| (f64::from(position) + 0.5) / f64::from(SAMPLES) * size;
         let sample = (x + step(index % SAMPLES), y + step(index / SAMPLES));
         if edges().any(|(from, to)| distance(sample, from, to) <= OUTLINE_WIDTH / 2.0) {
             outline += 1;
@@ -103,6 +124,21 @@ mod tests {
         );
         assert_eq!(pixel(&bitmap, 10, 10), [0, 0, 0]);
         assert_eq!(pixel(&bitmap, 34, 20), [0, 0, 0], "fora da seta");
+    }
+
+    #[test]
+    fn the_sprite_is_the_same_arrow_over_nothing() {
+        for scale in [1, 2] {
+            let sprite = sprite(32 * scale, 1.0, f64::from(scale));
+            let alpha = |x: u32, y: u32| {
+                sprite.rgba[((y * scale * sprite.width + x * scale) * 4 + 3) as usize]
+            };
+            assert_eq!(
+                pixel(&sprite, 4 * scale as usize, 10 * scale as usize),
+                FILL
+            );
+            assert_eq!((alpha(4, 10), alpha(20, 4), alpha(31, 31)), (255, 0, 0));
+        }
     }
 
     #[test]

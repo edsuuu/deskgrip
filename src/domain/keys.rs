@@ -8,8 +8,8 @@ use crate::error::Error;
 /// de chegar em até 200 ms. No Windows a `xa11y` espera uns 15 ms por caractere.
 pub const TYPE_CHUNK: usize = if cfg!(windows) { 8 } else { 20 };
 
-/// O atalho da parada de emergência, que `key` recusa.
-const STOP_COMBO: &str = "ctrl+alt+shift+escape";
+/// O atalho da parada de emergência, se quem instala não escolher outro.
+pub const STOP_COMBO: &str = "ctrl+alt+shift+escape";
 
 /// Outros nomes aceitos para a mesma tecla.
 const ALIASES: [(&str, &str); 18] = [
@@ -74,19 +74,39 @@ pub fn modifier(name: &str) -> Result<String, Error> {
     Ok(normalized.to_owned())
 }
 
-/// Lê `ctrl+shift+t`, `cmd+a`, `enter` ou `f5`.
-pub fn chord(combo: &str) -> Result<Chord, Error> {
-    let chord = parse(combo)?;
-    let stop = parse(STOP_COMBO)?;
+impl std::fmt::Display for Chord {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        for held in &self.held {
+            write!(formatter, "{held}+")?;
+        }
+        formatter.write_str(&self.key)
+    }
+}
+
+/// O atalho de emergência escolhido. Uma letra sozinha pararia tudo a cada uso.
+pub fn stop_chord(combo: &str) -> Result<Chord, Error> {
+    let chord = chord(combo)?;
+    let is_function = chord.key.len() > 1 && chord.key.starts_with('f');
+    if modifier(&chord.key).is_ok() || (chord.held.is_empty() && !is_function) {
+        return Err(Error::invalid(format!(
+            "`{combo}` não serve de tecla de emergência; use uma modificadora e uma tecla, como {STOP_COMBO}, ou de f1 a f24"
+        )));
+    }
+    Ok(chord)
+}
+
+/// `key` não aperta o atalho de emergência, nem com modificadora a mais.
+pub fn refuse_stop(chord: &Chord, stop: &Chord) -> Result<(), Error> {
     if chord.key == stop.key && stop.held.iter().all(|held| chord.held.contains(held)) {
         return Err(Error::invalid(
             "este é o atalho da parada de emergência: só a pessoa o aperta",
         ));
     }
-    Ok(chord)
+    Ok(())
 }
 
-fn parse(combo: &str) -> Result<Chord, Error> {
+/// Lê `ctrl+shift+t`, `cmd+a`, `enter` ou `f5`.
+pub fn chord(combo: &str) -> Result<Chord, Error> {
     let combo = combo.trim();
     // A tecla `+` também separa: em `ctrl++` a última é a tecla.
     let (held, name) = match combo.strip_suffix("++") {
@@ -194,21 +214,38 @@ mod tests {
     }
 
     #[test]
-    fn refuses_what_is_not_a_key_and_the_emergency_shortcut() {
+    fn refuses_what_is_not_a_key() {
+        for combo in ["", "entre", "f0", "f25", "ctrl+", "a+b", "+a"] {
+            let error = chord(combo).expect_err(combo);
+            assert_eq!(error.code, Code::InvalidArgument, "{combo}");
+        }
+    }
+
+    #[test]
+    fn the_emergency_shortcut_is_refused_with_any_extra_modifier() {
+        let refused = |combo: &str, stop: &str| {
+            refuse_stop(&chord(combo).unwrap(), &stop_chord(stop).unwrap()).is_err()
+        };
         for combo in [
-            "",
-            "entre",
-            "f0",
-            "f25",
-            "ctrl+",
-            "a+b",
-            "+a",
             "ctrl+alt+shift+esc",
             "Shift+Ctrl+Option+Escape",
             "cmd+ctrl+alt+shift+escape",
         ] {
-            let error = chord(combo).expect_err(combo);
-            assert_eq!(error.code, Code::InvalidArgument, "{combo}");
+            assert!(refused(combo, STOP_COMBO), "{combo}");
+            assert!(!refused(combo, "ctrl+f9"), "{combo}");
+        }
+        assert!(refused("shift+f9", "f9") && !refused("escape", STOP_COMBO));
+    }
+
+    #[test]
+    fn the_emergency_shortcut_needs_a_modifier_or_a_function_key() {
+        assert_eq!(
+            stop_chord("Ctrl+Alt+F9").unwrap().to_string(),
+            "ctrl+alt+f9"
+        );
+        assert!(stop_chord("f12").is_ok());
+        for combo in ["a", "f", "escape", "ctrl+shift", "nada"] {
+            assert!(stop_chord(combo).is_err(), "{combo}");
         }
     }
 

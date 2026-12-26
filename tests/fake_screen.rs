@@ -2,7 +2,6 @@
 
 mod common;
 
-use std::sync::mpsc::channel;
 use std::time::{Duration, Instant};
 
 use common::{Home, Raw, Server};
@@ -129,13 +128,11 @@ fn a_covered_window_is_shown_as_it_is_with_a_warning() {
     desktop
         .window("Fixture 2", WindowAction::Move(Point { x: 60.0, y: 60.0 }))
         .unwrap();
-    let (cursor, _events) = channel();
     let mut dispatcher = Dispatcher::new(
         Box::new(desktop),
         Stop::new(&home.0),
         Log::new(home.0.join("actions.jsonl"), false),
         Options::default(),
-        cursor,
     );
 
     let covered = call(

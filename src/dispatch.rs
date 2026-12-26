@@ -2,20 +2,21 @@
 //! que chegaram. Aqui moram a ordem das conferências, o número da vista e o lote.
 
 use std::panic::AssertUnwindSafe;
-use std::sync::mpsc::{Receiver, Sender};
+use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
 use tokio::sync::oneshot;
 
 use crate::domain::cursor;
 use crate::domain::frame::{Bitmap, Format};
+use crate::domain::keys;
 use crate::domain::outline;
 use crate::domain::view::{Point, View};
 use crate::domain::wait;
 use crate::error::{Code, Error};
 use crate::log::{Log, Outcome};
-use crate::overlay::{self, CursorEvent};
-use crate::platform::{Desktop, Found, MAX_CANDIDATES, Scope};
+use crate::overlay;
+use crate::platform::{Chord, Desktop, Found, MAX_CANDIDATES, Scope, Support};
 use crate::stop::Stop;
 use crate::tools::{self, Args, Output, Shot, Tool};
 
@@ -27,6 +28,8 @@ pub struct Options {
     pub max_edge: u32,
     pub settle_ms: u64,
     pub cursor_ms: u64,
+    /// A tecla de emergência, que `key` recusa.
+    pub stop_key: Chord,
 }
 
 impl Default for Options {
@@ -37,6 +40,7 @@ impl Default for Options {
             max_edge: 1568,
             settle_ms: 300,
             cursor_ms: 120,
+            stop_key: keys::stop_chord(keys::STOP_COMBO).expect("atalho válido"),
         }
     }
 }
@@ -72,7 +76,6 @@ pub struct Ctx {
     view_id: u64,
     /// A última imagem enviada, reduzida; some quando algo age ou a vista muda.
     seen: Option<Bitmap>,
-    cursor: Sender<CursorEvent>,
     cancelled: Box<dyn Fn() -> bool + Send>,
 }
 
@@ -201,14 +204,15 @@ impl Ctx {
     /// Leva o ponteiro e avisa a janela do cursor.
     pub fn move_pointer(&mut self, to: Point) -> Result<(), Error> {
         self.desktop.move_pointer(to)?;
-        // Sem janela do cursor não há quem receba.
-        let _ = self.cursor.send(CursorEvent::MoveTo(to));
+        overlay::move_to(to);
         Ok(())
     }
 
     /// Os pixels da vista atual, no tamanho em que o cliente os vê.
     fn frame(&mut self) -> Result<Bitmap, Error> {
         let view = self.view()?;
+        // O cursor ainda andando contaria como mudança na tela.
+        overlay::rest();
         self.desktop
             .capture(view.area)?
             .resize(view.width, view.height)
@@ -237,10 +241,9 @@ impl Ctx {
         if overlay::click_through() {
             return action(self);
         }
-        // Sem ninguém do outro lado não há janela para esconder.
-        let _ = self.cursor.send(CursorEvent::Hide);
+        overlay::hide();
         let result = action(self);
-        let _ = self.cursor.send(CursorEvent::Show);
+        overlay::show();
         result
     }
 
@@ -284,6 +287,15 @@ impl Ctx {
                 "a tela está bloqueada; a pessoa precisa desbloquear",
             ));
         }
+        let missing = session.capabilities.into_iter().find(|capability| {
+            capability.tool == tool.name && capability.support == Support::Unavailable
+        });
+        if let Some(missing) = missing {
+            return Err(Error::new(
+                Code::Unsupported,
+                format!("`{}` não funciona aqui: {}", tool.name, missing.note),
+            ));
+        }
         if let Some(blocker) = session.blocker.filter(|_| acts) {
             return Err(Error::new(
                 Code::BlockedBySystem,
@@ -309,13 +321,17 @@ impl Ctx {
     fn picture(&mut self, shot: Shot) -> Result<Picture, Error> {
         self.check_stop()?;
         let view = self.view()?;
-        let mut bitmap = self.frame()?;
+        let pointer = shot.cursor.then(|| self.desktop.pointer()).transpose()?;
+        let on_screen = pointer.is_some_and(is_shown_at);
+        if pointer.is_none() {
+            overlay::hide();
+        }
+        let bitmap = self.frame();
+        overlay::show();
+        let mut bitmap = bitmap?;
         self.seen = Some(bitmap.thumbnail()?);
-        if shot.cursor && !overlay::available() {
-            let pointer = self.desktop.pointer()?;
-            if let Some((x, y)) = view.to_image(pointer) {
-                cursor::draw(&mut bitmap, x, y);
-            }
+        if !on_screen && let Some((x, y)) = pointer.and_then(|pointer| view.to_image(pointer)) {
+            cursor::draw(&mut bitmap, x, y);
         }
         Ok(Picture {
             bytes: bitmap.encode(shot.format)?,
@@ -345,13 +361,7 @@ pub struct Dispatcher {
 }
 
 impl Dispatcher {
-    pub fn new(
-        desktop: Box<dyn Desktop>,
-        stop: Stop,
-        log: Log,
-        options: Options,
-        cursor: Sender<CursorEvent>,
-    ) -> Self {
+    pub fn new(desktop: Box<dyn Desktop>, stop: Stop, log: Log, options: Options) -> Self {
         Self {
             ctx: Ctx {
                 desktop,
@@ -360,7 +370,6 @@ impl Dispatcher {
                 view: None,
                 view_id: 0,
                 seen: None,
-                cursor,
                 cancelled: Box::new(|| false),
             },
             log,
@@ -387,6 +396,7 @@ impl Dispatcher {
         let result = std::panic::catch_unwind(AssertUnwindSafe(|| self.execute(name, args)))
             .unwrap_or_else(|_| {
                 self.ctx.desktop.release_all();
+                overlay::show();
                 Err(Error::new(Code::Platform, "erro inesperado na biblioteca"))
             });
         let reply = result.unwrap_or_else(|error| Reply {
@@ -519,6 +529,23 @@ impl Dispatcher {
         }
         Ok(output.text)
     }
+}
+
+/// Se a janela do cursor está no ponteiro. A pessoa pode ter mexido o mouse desde
+/// a última ação: aí a janela vai até ele. A posição lida vem arredondada.
+fn is_shown_at(pointer: Point) -> bool {
+    let is_near = || {
+        overlay::rest()
+            .is_some_and(|tip| (tip.x - pointer.x).abs() < 2.0 && (tip.y - pointer.y).abs() < 2.0)
+    };
+    if !overlay::available() {
+        return false;
+    }
+    if is_near() {
+        return true;
+    }
+    overlay::move_to(pointer);
+    is_near()
 }
 
 fn wants_image(tool: &Tool, args: &Args) -> bool {

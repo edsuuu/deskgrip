@@ -1,0 +1,147 @@
+//! A janela do cursor e a tecla de emergência na tela de verdade. Um segundo
+//! servidor, sem janela, é quem olha e quem clica. Só roda com `DESKGRIP_E2E=1`.
+
+mod common;
+
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+use common::{Fixture, Server, Shown, magenta_near, require_a_test_machine};
+use image::RgbImage;
+use serde_json::{Value, json};
+
+/// Do ponteiro a um ponto pintado da seta, e também do marcador.
+const INSIDE: (u32, u32) = (5, 11);
+
+fn open(options: &[&str], variables: &[(&str, &str)]) -> Server {
+    require_a_test_machine();
+    let server = Server::real_with(options, variables);
+    let limit = Instant::now() + Duration::from_secs(60);
+    loop {
+        let status = server.call("status", json!({})).text;
+        if status.contains("cursor na tela: sim") {
+            println!("{status}");
+            return server;
+        }
+        assert!(Instant::now() < limit, "{status}");
+        std::thread::sleep(Duration::from_millis(200));
+    }
+}
+
+fn observer() -> Server {
+    Server::real_with(&["--no-overlay"], &[])
+}
+
+fn act(server: &Server, tool: &str, args: Value) -> String {
+    let answer = server.call(tool, args);
+    println!("{}", answer.text);
+    assert!(!answer.failed, "{tool}: {}", answer.text);
+    answer.text
+}
+
+/// A tela sem nada desenhado por quem captura.
+fn look(server: &Server) -> (RgbImage, Shown) {
+    let screen = server.call("screen", json!({"cursor": false, "format": "png"}));
+    assert!(!screen.failed, "{}", screen.text);
+    (screen.image.unwrap(), Shown::read(&screen.text))
+}
+
+#[test]
+#[ignore = "move o ponteiro; rode com DESKGRIP_E2E=1"]
+fn the_arrow_is_on_the_screen_and_the_rest_of_the_window_is_not() {
+    let (server, observer) = (open(&[], &[]), observer());
+    let _fixture = Fixture::open();
+    look(&server);
+    let (before, _) = look(&observer);
+    let (x, y) = (before.width() / 2, before.height() / 2);
+    act(&server, "move", json!({"x": x, "y": y}));
+    let (after, _) = look(&observer);
+    after
+        .save(PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("cursor-na-tela.png"))
+        .unwrap();
+
+    let (without, with) = (magenta_near(&before, x, y), magenta_near(&after, x, y));
+    println!("magenta: {without} antes, {with} depois");
+    assert!(without == 0 && with > 20);
+    for (right, down) in [(28, 28), (28, 4), (20, 30)] {
+        let at = (x + right, y + down);
+        assert_eq!(
+            before.get_pixel(at.0, at.1),
+            after.get_pixel(at.0, at.1),
+            "a janela cobre {at:?}, fora da seta"
+        );
+    }
+
+    // Quem tem a janela também a vê na imagem, e a esconde quando pedem.
+    let own = server
+        .call("screen", json!({"format": "png"}))
+        .image
+        .unwrap();
+    assert!(magenta_near(&own, x, y) > 20);
+    let (hidden, _) = look(&server);
+    assert_eq!(magenta_near(&hidden, x, y), 0);
+    let windows = act(&server, "windows", json!({"action": "list"}));
+    assert!(!windows.contains("deskgrip cursor"), "{windows}");
+}
+
+#[test]
+#[ignore = "clica; rode com DESKGRIP_E2E=1"]
+fn clicks_go_through_the_window() {
+    let (server, observer) = (open(&[], &[("DESKGRIP_OVERLAY_TRUST", "1")]), observer());
+    let mut fixture = Fixture::open();
+    look(&server);
+    let (_, shown) = look(&observer);
+    let (x, y) = shown.pixel(fixture.rect("Alvo C"));
+
+    // A janela fica parada em cima do alvo, e outro processo clica nela.
+    let tip = json!({"x": x - INSIDE.0, "y": y - INSIDE.1});
+    act(&server, "move", tip);
+    let (covered, _) = look(&observer);
+    assert!(magenta_near(&covered, x - INSIDE.0, y - INSIDE.1) > 20);
+    act(&observer, "click", json!({"x": x, "y": y}));
+    fixture.wait_for("fixture: click Alvo C left 1");
+
+    let (x, y) = shown.pixel(fixture.rect("Alvo NO"));
+    act(&server, "click", json!({"x": x, "y": y}));
+    fixture.wait_for("fixture: click Alvo NO left 1");
+}
+
+#[test]
+#[ignore = "clica e digita; rode com DESKGRIP_E2E=1"]
+fn moving_the_cursor_keeps_the_focus_where_it_was() {
+    let server = open(&[], &[]);
+    let mut fixture = Fixture::open();
+    let (_, shown) = look(&server);
+    let (x, y) = shown.pixel(fixture.rect("Nome"));
+    act(&server, "click", json!({"x": x, "y": y}));
+    act(&server, "move", json!({"x": 300, "y": 300}));
+    act(&server, "type", json!({"text": "abc"}));
+    fixture.wait_for("fixture: text abc");
+}
+
+#[test]
+#[ignore = "aperta um atalho global; rode com DESKGRIP_E2E=1"]
+fn the_emergency_key_stops_and_never_resumes() {
+    let combo = "ctrl+alt+shift+f9";
+    let (server, observer) = (open(&["--stop-key", combo], &[]), observer());
+    let status = server.call("status", json!({})).text;
+    assert!(
+        status.contains(&format!("tecla de emergência: {combo}")),
+        "{status}"
+    );
+    for _ in 0..2 {
+        act(&observer, "key", json!({"combo": combo}));
+        let limit = Instant::now() + Duration::from_secs(5);
+        while !server.home.0.join("STOP").exists() {
+            assert!(Instant::now() < limit, "a tecla não parou nada");
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        std::thread::sleep(Duration::from_millis(300));
+        let refused = server.call("move", json!({"x": 300, "y": 300}));
+        assert!(
+            refused.failed && refused.text.starts_with("stopped: "),
+            "{}",
+            refused.text
+        );
+    }
+}
