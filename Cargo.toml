@@ -1,0 +1,74 @@
+[workspace]
+members = [".", "fixture"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+license = "Apache-2.0"
+repository = "https://github.com/edsuuu/deskgrip"
+
+[package]
+name = "deskgrip"
+description = "Servidor MCP que deixa qualquer IA ver e operar o computador"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+default = ["overlay"]
+overlay = ["dep:eframe", "dep:egui", "dep:global-hotkey", "dep:winit"]
+
+[dependencies]
+arboard = { version = "=3.7.0", default-features = false, features = ["wayland-data-control"] }
+axum = { version = "=0.8.9", default-features = false, features = ["http1", "tokio"] }
+base64 = "=0.23.1"
+getrandom = "=0.4.4"
+image = { version = "=0.25.10", default-features = false, features = ["jpeg", "png"] }
+rmcp = { version = "=3.17.0", default-features = false, features = ["server", "transport-io", "transport-streamable-http-server"] }
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+tokio = { version = "=1.55.0", default-features = false, features = ["rt", "sync"] }
+unicode-segmentation = "=1.14.0"
+xa11y = { version = "=0.17.0", default-features = false }
+
+eframe = { version = "=0.38.1", default-features = false, features = ["accesskit", "wayland", "wgpu", "x11"], optional = true }
+egui = { version = "=0.38.1", default-features = false, optional = true }
+global-hotkey = { version = "=0.11.0", optional = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = { version = "=0.6.5", default-features = false }
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["libc", "NSRunningApplication", "NSScreen"] }
+objc2-core-foundation = "=0.3.2"
+objc2-core-graphics = "=0.3.2"
+# Só para o laço do cursor não pôr ícone no Dock nem tirar o foco de ninguém.
+winit = { version = "=0.30.13", default-features = false, optional = true }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "=0.101.0", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_System_Registry",
+    "Win32_System_StationsAndDesktops",
+    "Win32_System_Threading",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+# Só para tirar a borda que o sistema desenha em volta da janela do cursor.
+winit = { version = "=0.30.13", default-features = false, optional = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+x11rb = { version = "=0.14.0", features = ["randr", "resource_manager", "xtest"] }
+
+[dev-dependencies]
+rmcp = { version = "=3.17.0", default-features = false, features = ["client", "transport-child-process"] }
+
+[profile.dev]
+debug = "line-tables-only"
+opt-level = 1

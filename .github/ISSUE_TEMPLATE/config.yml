@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Falha de segurança
+    url: https://github.com/edsuuu/deskgrip/security/advisories/new
+    about: Relato privado, só para quem mantém o projeto

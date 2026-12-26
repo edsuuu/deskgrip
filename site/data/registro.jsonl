@@ -1,0 +1,15 @@
+{"args":{"window":"deskgrip Fixture"},"chars":48,"image":[640,512],"ms":249,"result":"ok","time":"2026-12-26T07:42:06.135Z","tool":"screen"}
+{"args":{"window":"deskgrip Fixture"},"chars":1227,"ms":71,"result":"ok","time":"2026-12-26T07:42:06.226Z","tool":"tree"}
+{"args":{"target":"button[name='Somar']","window":"deskgrip Fixture"},"chars":43,"image":[640,512],"ms":681,"result":"ok","time":"2026-12-26T07:42:06.920Z","tool":"click"}
+{"args":{"target":"text_field[name='Nome']","text":{"chars":3}},"chars":47,"image":[640,512],"ms":767,"result":"ok","time":"2026-12-26T07:42:07.707Z","tool":"type"}
+{"args":{"target":"check_box[name='Aceito']"},"chars":43,"image":[640,512],"ms":819,"result":"ok","time":"2026-12-26T07:42:08.544Z","tool":"click"}
+{"args":{"from":{"target":"slider[name='Volume']"},"to":{"target":"[name='volume: 0']"}},"chars":55,"image":[640,512],"ms":2099,"result":"ok","time":"2026-12-26T07:42:10.664Z","tool":"drag"}
+{"args":{"dy":6,"target":"[name='Item 3']"},"chars":59,"image":[640,512],"ms":812,"result":"ok","time":"2026-12-26T07:42:11.495Z","tool":"scroll"}
+{"args":{"target":"button[name='Mostrar depois']"},"chars":44,"image":[640,512],"ms":719,"result":"ok","time":"2026-12-26T07:42:12.232Z","tool":"click"}
+{"args":{"for":"text","text":"Cheguei"},"chars":41,"image":[640,512],"ms":592,"result":"ok","time":"2026-12-26T07:42:12.839Z","tool":"wait"}
+{"args":{"settle_ms":1000,"target":"button[name='Segunda janela']"},"chars":44,"image":[640,512],"ms":2178,"result":"ok","time":"2026-12-26T07:42:15.031Z","tool":"click"}
+{"args":{"action":"move","window":"Fixture 2","x":660,"y":0},"chars":52,"image":[640,512],"ms":746,"result":"ok","time":"2026-12-26T07:42:15.791Z","tool":"windows"}
+{"args":{"window":"Fixture 2"},"chars":49,"image":[300,232],"ms":83,"result":"ok","time":"2026-12-26T07:42:15.888Z","tool":"screen"}
+{"args":{"x":80,"y":90},"chars":42,"image":[300,232],"ms":964,"result":"ok","time":"2026-12-26T07:42:16.870Z","tool":"click"}
+{"args":{"actions":[{"args":{"action":"focus","window":"deskgrip Fixture"},"tool":"windows"},{"args":{"window":"deskgrip Fixture"},"tool":"screen"},{"args":{"target":"button[name='Somar']"},"tool":"click"},{"args":{"target":"button[name='Somar']"},"tool":"click"},{"args":{"action":"set_value","target":"text_field[name='Nome']","value":{"chars":9}},"tool":"element"},{"args":{"target":"button[name='Alvo C']"},"tool":"move"}]},"chars":256,"image":[640,512],"ms":1498,"result":"ok","time":"2026-12-26T07:42:18.389Z","tool":"batch"}
+{"args":{"window":"deskgrip Fixture"},"chars":1346,"ms":25,"result":"ok","time":"2026-12-26T07:42:18.427Z","tool":"tree"}

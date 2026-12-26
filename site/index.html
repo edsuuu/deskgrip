@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>deskgrip: qualquer IA usa o seu computador</title>
+<meta name="description" content="Servidor MCP em Rust que deixa qualquer IA ver a tela, clicar, digitar e mexer em janelas no macOS, no Windows e no Linux.">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0B0B0C" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta property="og:title" content="deskgrip: qualquer IA usa o seu computador">
+<meta property="og:description" content="Servidor MCP em Rust para ver a tela, clicar, digitar e mexer em janelas no macOS, no Windows e no Linux.">
+<link rel="icon" href="cursor.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/unbounded-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/geist-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="palco.js"></script>
+</head>
+<body>
+<a class="skip" href="#instalar">Pular a demonstração</a>
+
+<header class="top">
+  <a class="brand" href="#inicio"><img src="cursor.svg" alt="" width="24" height="24">deskgrip</a>
+  <nav aria-label="Seções">
+    <a href="#instalar">Instalar</a>
+    <a href="#sistemas">Sistemas</a>
+    <a href="#ferramentas">Ferramentas</a>
+    <a href="#parar">Parar</a>
+  </nav>
+  <a class="source" href="https://github.com/edsuuu/deskgrip">GitHub</a>
+</header>
+
+<main id="inicio">
+<section class="scene" aria-labelledby="titulo">
+  <h1 id="titulo">Qualquer IA usa o seu computador</h1>
+  <div class="screen">
+    <svg class="stage" viewBox="0 0 1040 592" role="img" aria-label="Desenho de um desktop com a janela de teste, a segunda janela e a imagem que volta para o modelo. O cursor magenta do agente repete a sessão gravada, na mesma ordem da lista de chamadas.">
+      <defs><path id="seta" d="M0 0V17L4.6 13.1 7.8 20.4 10.6 19.2 7.5 12H13.2Z"/></defs>
+      <g class="camera">
+<!-- palco -->
+<g class="window main" style="transform:translate(40px,40px)">
+<rect class="frame" width="640" height="512"/><path d="M0 32h640"/><path class="close" d="M12 11l10 10M22 11l-10 10"/><text class="title" x="36" y="16">deskgrip Fixture</text>
+<g class="label" data-key="Contagem"><rect class="box" x="40" y="48" width="160" height="20"/><text x="40" y="58" text-anchor="start">Contagem: 3</text></g>
+<g class="button" data-key="Somar"><rect class="box" x="210" y="44" width="80" height="28"/><text x="250" y="58" text-anchor="middle">Somar</text></g>
+<g class="field" data-key="Nome"><rect class="box" x="40" y="84" width="220" height="26"/><text x="48" y="97" text-anchor="start">Ana e Rui</text></g>
+<g class="label" data-key="eco"><rect class="box" x="270" y="84" width="200" height="26"/><text x="270" y="97" text-anchor="start">eco: Ana e Rui</text></g>
+<g class="check checked" data-key="Aceito"><rect class="box" x="40" y="122" width="110" height="22"/><rect class="mark" x="40" y="125" width="16" height="16"/><path class="tick" d="M43 133l4 4 6-8"/><text x="64" y="133" text-anchor="start">Aceito</text></g>
+<g class="button" data-key="Mostrar depois"><rect class="box" x="160" y="120" width="130" height="28"/><text x="225" y="134" text-anchor="middle">Mostrar depois</text></g>
+<g class="label" data-key="Cheguei"><rect class="box" x="300" y="122" width="90" height="22"/><text x="300" y="133" text-anchor="start">Cheguei</text></g>
+<g class="slider" data-key="Volume" data-travel="226"><rect class="box" x="40" y="161" width="240" height="20"/><path d="M40 171h240"/><rect class="knob" x="40" y="162" width="14" height="18" style="transform:translateX(226px)"/></g>
+<g class="label" data-key="volume"><rect class="box" x="290" y="160" width="100" height="22"/><text x="290" y="171" text-anchor="start">volume: 100</text></g>
+<g class="button" data-key="Duplicado"><rect class="box" x="40" y="196" width="90" height="28"/><text x="85" y="210" text-anchor="middle">Duplicado</text></g>
+<g class="button" data-key="Duplicado"><rect class="box" x="140" y="196" width="90" height="28"/><text x="185" y="210" text-anchor="middle">Duplicado</text></g>
+<g class="button disabled" data-key="Desligado"><rect class="box" x="240" y="196" width="90" height="28"/><text x="285" y="210" text-anchor="middle">Desligado</text></g>
+<g class="button" data-key="Segunda janela"><rect class="box" x="340" y="196" width="130" height="28"/><text x="405" y="210" text-anchor="middle">Segunda janela</text></g>
+<g class="label" data-key="mods"><rect class="box" x="40" y="232" width="200" height="20"/><text x="40" y="242" text-anchor="start">mods: </text></g>
+<g class="label" data-key="topo"><rect class="box" x="300" y="294" width="120" height="20"/><text x="300" y="304" text-anchor="start">topo: Item 3</text></g>
+<g class="button" data-key="Alvo NO"><rect class="box" x="0" y="32" width="24" height="24"/></g>
+<g class="button" data-key="Alvo NE"><rect class="box" x="616" y="32" width="24" height="24"/></g>
+<g class="button" data-key="Alvo SO"><rect class="box" x="0" y="488" width="24" height="24"/></g>
+<g class="button" data-key="Alvo SE"><rect class="box" x="616" y="488" width="24" height="24"/></g>
+<g class="button" data-key="Alvo C"><rect class="box" x="308" y="260" width="24" height="24"/></g>
+<g clip-path="url(#lista)"><g class="items" style="transform:translateY(-60px)" data-scrolled="60">
+<g class="label" data-key="Item 3"><rect class="box" x="40" y="342" width="200" height="20"/><text x="40" y="352" text-anchor="start">Item 3</text></g>
+<g class="label" data-key="Item 4"><rect class="box" x="40" y="366" width="200" height="20"/><text x="40" y="376" text-anchor="start">Item 4</text></g>
+<g class="label" data-key="Item 5"><rect class="box" x="40" y="390" width="200" height="20"/><text x="40" y="400" text-anchor="start">Item 5</text></g>
+<g class="label" data-key="Item 6"><rect class="box" x="40" y="414" width="200" height="20"/><text x="40" y="424" text-anchor="start">Item 6</text></g>
+<g class="label" data-key="Item 7"><rect class="box" x="40" y="438" width="200" height="20"/><text x="40" y="448" text-anchor="start">Item 7</text></g>
+<g class="label" data-key="Item 8"><rect class="box" x="40" y="462" width="200" height="20"/><text x="40" y="472" text-anchor="start">Item 8</text></g>
+<g class="label" data-key="Item 9"><rect class="box" x="40" y="486" width="200" height="20"/><text x="40" y="496" text-anchor="start">Item 9</text></g>
+<g class="label" data-key="Item 10"><rect class="box" x="40" y="510" width="200" height="20"/><text x="40" y="520" text-anchor="start">Item 10</text></g>
+<g class="label" data-key="Item 11"><rect class="box" x="40" y="534" width="200" height="20"/><text x="40" y="544" text-anchor="start">Item 11</text></g>
+<g class="label" data-key="Item 12"><rect class="box" x="40" y="558" width="200" height="20"/><text x="40" y="568" text-anchor="start">Item 12</text></g>
+<g class="label" data-key="Item 1"><rect class="box" x="40" y="294" width="200" height="20"/><text x="40" y="304" text-anchor="start">Item 1</text></g>
+<g class="label" data-key="Item 2"><rect class="box" x="40" y="318" width="200" height="20"/><text x="40" y="328" text-anchor="start">Item 2</text></g>
+</g></g><clipPath id="lista"><rect x="38" y="294" width="230" height="186"/></clipPath>
+<path class="rail" d="M275 294v186"/>
+</g>
+<g class="returned" style="transform:translate(700px,288px)">
+<rect class="frame" width="300" height="264"/><path d="M0 24h300"/><text class="title" x="10" y="12">a imagem que volta</text>
+<g class="picture small" style="transform:translateY(24px) scale(0.46875)">
+<rect class="frame" width="640" height="512"/><path d="M0 32h640"/><path class="close" d="M12 11l10 10M22 11l-10 10"/><text class="title" x="36" y="16">deskgrip Fixture</text>
+<g class="label" data-key="Contagem"><rect class="box" x="40" y="48" width="160" height="20"/><text x="40" y="58" text-anchor="start">Contagem: 3</text></g>
+<g class="button" data-key="Somar"><rect class="box" x="210" y="44" width="80" height="28"/><text x="250" y="58" text-anchor="middle">Somar</text></g>
+<g class="field" data-key="Nome"><rect class="box" x="40" y="84" width="220" height="26"/><text x="48" y="97" text-anchor="start">Ana e Rui</text></g>
+<g class="label" data-key="eco"><rect class="box" x="270" y="84" width="200" height="26"/><text x="270" y="97" text-anchor="start">eco: Ana e Rui</text></g>
+<g class="check checked" data-key="Aceito"><rect class="box" x="40" y="122" width="110" height="22"/><rect class="mark" x="40" y="125" width="16" height="16"/><path class="tick" d="M43 133l4 4 6-8"/><text x="64" y="133" text-anchor="start">Aceito</text></g>
+<g class="button" data-key="Mostrar depois"><rect class="box" x="160" y="120" width="130" height="28"/><text x="225" y="134" text-anchor="middle">Mostrar depois</text></g>
+<g class="label" data-key="Cheguei"><rect class="box" x="300" y="122" width="90" height="22"/><text x="300" y="133" text-anchor="start">Cheguei</text></g>
+<g class="slider" data-key="Volume" data-travel="226"><rect class="box" x="40" y="161" width="240" height="20"/><path d="M40 171h240"/><rect class="knob" x="40" y="162" width="14" height="18" style="transform:translateX(226px)"/></g>
+<g class="label" data-key="volume"><rect class="box" x="290" y="160" width="100" height="22"/><text x="290" y="171" text-anchor="start">volume: 100</text></g>
+<g class="button" data-key="Duplicado"><rect class="box" x="40" y="196" width="90" height="28"/><text x="85" y="210" text-anchor="middle">Duplicado</text></g>
+<g class="button" data-key="Duplicado"><rect class="box" x="140" y="196" width="90" height="28"/><text x="185" y="210" text-anchor="middle">Duplicado</text></g>
+<g class="button disabled" data-key="Desligado"><rect class="box" x="240" y="196" width="90" height="28"/><text x="285" y="210" text-anchor="middle">Desligado</text></g>
+<g class="button" data-key="Segunda janela"><rect class="box" x="340" y="196" width="130" height="28"/><text x="405" y="210" text-anchor="middle">Segunda janela</text></g>
+<g class="label" data-key="mods"><rect class="box" x="40" y="232" width="200" height="20"/><text x="40" y="242" text-anchor="start">mods: </text></g>
+<g class="label" data-key="topo"><rect class="box" x="300" y="294" width="120" height="20"/><text x="300" y="304" text-anchor="start">topo: Item 3</text></g>
+<g class="button" data-key="Alvo NO"><rect class="box" x="0" y="32" width="24" height="24"/></g>
+<g class="button" data-key="Alvo NE"><rect class="box" x="616" y="32" width="24" height="24"/></g>
+<g class="button" data-key="Alvo SO"><rect class="box" x="0" y="488" width="24" height="24"/></g>
+<g class="button" data-key="Alvo SE"><rect class="box" x="616" y="488" width="24" height="24"/></g>
+<g class="button" data-key="Alvo C"><rect class="box" x="308" y="260" width="24" height="24"/></g>
+<g clip-path="url(#lista)"><g class="items" style="transform:translateY(-60px)" data-scrolled="60">
+<g class="label" data-key="Item 3"><rect class="box" x="40" y="342" width="200" height="20"/><text x="40" y="352" text-anchor="start">Item 3</text></g>
+<g class="label" data-key="Item 4"><rect class="box" x="40" y="366" width="200" height="20"/><text x="40" y="376" text-anchor="start">Item 4</text></g>
+<g class="label" data-key="Item 5"><rect class="box" x="40" y="390" width="200" height="20"/><text x="40" y="400" text-anchor="start">Item 5</text></g>
+<g class="label" data-key="Item 6"><rect class="box" x="40" y="414" width="200" height="20"/><text x="40" y="424" text-anchor="start">Item 6</text></g>
+<g class="label" data-key="Item 7"><rect class="box" x="40" y="438" width="200" height="20"/><text x="40" y="448" text-anchor="start">Item 7</text></g>
+<g class="label" data-key="Item 8"><rect class="box" x="40" y="462" width="200" height="20"/><text x="40" y="472" text-anchor="start">Item 8</text></g>
+<g class="label" data-key="Item 9"><rect class="box" x="40" y="486" width="200" height="20"/><text x="40" y="496" text-anchor="start">Item 9</text></g>
+<g class="label" data-key="Item 10"><rect class="box" x="40" y="510" width="200" height="20"/><text x="40" y="520" text-anchor="start">Item 10</text></g>
+<g class="label" data-key="Item 11"><rect class="box" x="40" y="534" width="200" height="20"/><text x="40" y="544" text-anchor="start">Item 11</text></g>
+<g class="label" data-key="Item 12"><rect class="box" x="40" y="558" width="200" height="20"/><text x="40" y="568" text-anchor="start">Item 12</text></g>
+<g class="label" data-key="Item 1"><rect class="box" x="40" y="294" width="200" height="20"/><text x="40" y="304" text-anchor="start">Item 1</text></g>
+<g class="label" data-key="Item 2"><rect class="box" x="40" y="318" width="200" height="20"/><text x="40" y="328" text-anchor="start">Item 2</text></g>
+</g></g>
+<path class="rail" d="M275 294v186"/>
+<g class="cursor" style="transform:translate(320px,272px)"><use href="#seta"/></g>
+</g></g>
+<g class="window second" style="transform:translate(700px,40px)"><rect class="frame" width="300" height="232"/><path d="M0 32h300"/><path class="close" d="M12 11l10 10M22 11l-10 10"/><text class="title" x="36" y="16">Fixture 2</text><text x="8" y="48">Segunda</text></g>
+<path class="trail" pathLength="1" d=""/><circle class="pulse" r="16"/>
+<g class="cursor" style="transform:translate(360px,312px)"><use href="#seta"/></g>
+<!-- /palco -->
+      </g>
+    </svg>
+  </div>
+  <div class="controls" hidden>
+    <button type="button" data-action="toggle">Pausar</button>
+    <button type="button" data-action="back" aria-label="Voltar um passo">Voltar</button>
+    <button type="button" data-action="forward" aria-label="Avançar um passo">Avançar</button>
+  </div>
+  <div class="calls">
+    <h2 id="chamadas">Chamadas MCP</h2>
+    <ol aria-labelledby="chamadas" tabindex="0">
+<!-- chamadas -->
+<li><span class="call"><b>screen</b> <i>window</i> deskgrip Fixture</span><span class="reply"><span>vista 1 · imagem 640x512 = desktop 40,40 640x512</span><span>261 ms</span></span></li>
+<li><span class="call"><b>tree</b> <i>window</i> deskgrip Fixture</span><span class="reply"><span>vista 1 · imagem 640x512 · 31 elementos</span><span>84 ms</span></span></li>
+<li><span class="call"><b>click</b> <i>target</i> button[name='Somar'] <i>window</i> deskgrip Fixture</span><span class="reply"><span>clique em 250,58 · vista 1 · imagem 640x512</span><span>688 ms</span></span></li>
+<li><span class="call"><b>type</b> <i>target</i> text_field[name='Nome'] <i>text</i> Ana</span><span class="reply"><span>digitei 3 caracteres · vista 1 · imagem 640x512</span><span>773 ms</span></span></li>
+<li><span class="call"><b>click</b> <i>target</i> check_box[name='Aceito']</span><span class="reply"><span>clique em 95,133 · vista 1 · imagem 640x512</span><span>827 ms</span></span></li>
+<li><span class="call"><b>drag</b> <i>from</i> slider[name='Volume'] <i>to</i> [name='volume: 0']</span><span class="reply"><span>arrasto de 160,171 a 340,171 · vista 1 · imagem 640x512</span><span>2105 ms</span></span></li>
+<li><span class="call"><b>scroll</b> <i>dy</i> 6 <i>target</i> [name='Item 3']</span><span class="reply"><span>rolagem de 0,6 linhas em 140,352 · vista 1 · imagem 640x512</span><span>825 ms</span></span></li>
+<li><span class="call"><b>click</b> <i>target</i> button[name='Mostrar depois']</span><span class="reply"><span>clique em 225,134 · vista 1 · imagem 640x512</span><span>727 ms</span></span></li>
+<li><span class="call"><b>wait</b> <i>for</i> text <i>text</i> Cheguei</span><span class="reply"><span>esperei 550 ms · vista 1 · imagem 640x512</span><span>599 ms</span></span></li>
+<li><span class="call"><b>click</b> <i>settle_ms</i> 1000 <i>target</i> button[name='Segunda janela']</span><span class="reply"><span>clique em 405,210 · vista 1 · imagem 640x512</span><span>2186 ms</span></span></li>
+<li><span class="call"><b>windows</b> <i>action</i> move <i>window</i> Fixture 2 <i>x</i> 660 <i>y</i> 0</span><span class="reply"><span>janela `Fixture 2` movida · vista 1 · imagem 640x512</span><span>754 ms</span></span></li>
+<li><span class="call"><b>screen</b> <i>window</i> Fixture 2</span><span class="reply"><span>vista 2 · imagem 300x232 = desktop 700,40 300x232</span><span>90 ms</span></span></li>
+<li><span class="call"><b>click</b> <i>x</i> 80 <i>y</i> 90</span><span class="reply"><span>clique em 80,90 · vista 2 · imagem 300x232</span><span>971 ms</span></span></li>
+<li><span class="call"><b>batch</b> <i>actions</i> 6 chamadas</span><span class="reply"><span>1. windows: janela `deskgrip Fixture` em foco</span><span>2. screen: vista 3 · imagem 640x512 = desktop 40,40 640x512</span><span>3. click: clique em 250,58</span><span>4. click: clique em 250,58</span><span>5. element: set_value em text_field &quot;Nome&quot;</span><span>6. move: ponteiro em 320,272</span><span>vista 3 · imagem 640x512</span><span>1504 ms</span></span></li>
+<li><span class="call"><b>tree</b> <i>window</i> deskgrip Fixture</span><span class="reply"><span>vista 3 · imagem 640x512 · 33 elementos</span><span>26 ms</span></span></li>
+<!-- /chamadas -->
+    </ol>
+  </div>
+  <p class="lead">O deskgrip é um servidor MCP em Rust. O modelo vê a tela, clica, digita, arrasta e mexe em janelas, e cada ação já devolve a imagem nova. Funciona com qualquer cliente MCP, no macOS, no Windows e no Linux. Esta sessão foi gravada no macOS, na janela de teste do projeto.</p>
+</section>
+
+<section class="install" id="instalar" aria-labelledby="t-instalar">
+  <h2 id="t-instalar">Compile e registre</h2>
+  <ol>
+    <li>
+      <h3>Compilar</h3>
+      <p>Pede Rust. No Linux, também a <code>libxkbcommon-dev</code>.</p>
+      <div class="command"><pre tabindex="0"><code>git clone https://github.com/edsuuu/<wbr>deskgrip
+cd deskgrip
+cargo build --release --locked</code></pre><button type="button" data-copy hidden>Copiar</button></div>
+    </li>
+    <li>
+      <h3>Registrar no Claude Code</h3>
+      <p>Troque <code>/caminho</code> pela pasta em que você pôs o executável, que sai em <code>target/release</code>.</p>
+      <div class="command"><pre tabindex="0"><code>claude mcp add --scope user deskgrip -- /caminho/deskgrip</code></pre><button type="button" data-copy hidden>Copiar</button></div>
+    </li>
+    <li>
+      <h3>Ou em outro cliente</h3>
+      <p>Claude Desktop, Cursor e os que leem <code>mcpServers</code>.</p>
+      <div class="command"><pre tabindex="0"><code>{
+  "mcpServers": {
+    "deskgrip": { "command": "/caminho/deskgrip", "args": [] }
+  }
+}</code></pre><button type="button" data-copy hidden>Copiar</button></div>
+    </li>
+    <li>
+      <h3>Conferir as permissões</h3>
+      <p>Mostra o que falta liberar e onde. No macOS são duas permissões; no Windows e no X11, nenhuma.</p>
+      <div class="command"><pre tabindex="0"><code>/caminho/deskgrip doctor</code></pre><button type="button" data-copy hidden>Copiar</button></div>
+    </li>
+  </ol>
+  <p class="warning"><strong>Quem liga um agente ao deskgrip entrega o computador a ele.</strong> Não há lista de aplicativos proibidos nem pedido de confirmação: o agente pode apagar arquivo, mandar mensagem e comprar, e um texto na tela pode tentar enganá-lo. Use numa conta ou máquina em que você aceite esse risco, ou abra com <code>--read-only</code>.</p>
+</section>
+
+<section class="systems" id="sistemas" aria-labelledby="t-sistemas">
+  <h2 id="t-sistemas">O que cada sistema permite</h2>
+  <p class="legend"><svg viewBox="-2 -2 18 25" aria-hidden="true"><use href="#seta"/></svg>O cursor marca o que passou inteiro na <a href="https://github.com/edsuuu/deskgrip#o-que-está-provado">suíte que roda na tela de verdade</a>, em macOS 26, Windows a 100% de escala e Ubuntu 24.04 com X11.</p>
+  <table role="table">
+    <thead role="rowgroup">
+      <tr role="row"><td role="cell"></td><th role="columnheader" scope="col">macOS</th><th role="columnheader" scope="col">Windows</th><th role="columnheader" scope="col">Linux, X11</th><th role="columnheader" scope="col">Linux, Wayland</th></tr>
+    </thead>
+    <tbody role="rowgroup">
+      <tr role="row"><th role="rowheader" scope="row">Ver a tela e esperar</th><td role="cell" class="proven" data-system="macOS">ScreenCaptureKit</td><td role="cell" class="proven" data-system="Windows">GDI</td><td role="cell" class="proven" data-system="Linux, X11">GetImage</td><td role="cell" data-system="Linux, Wayland">Pelo portal, que pode perguntar antes</td></tr>
+      <tr role="row"><th role="rowheader" scope="row">Mouse e teclado</th><td role="cell" class="proven" data-system="macOS">CGEvent</td><td role="cell" class="proven" data-system="Windows">SendInput</td><td role="cell" class="proven" data-system="Linux, X11">XTest</td><td role="cell" data-system="Linux, Wayland">Por uinput, só o que o layout ativo escreve</td></tr>
+      <tr role="row"><th role="rowheader" scope="row">Árvore e elemento pelo nome</th><td role="cell" class="proven" data-system="macOS">Acessibilidade do macOS</td><td role="cell" class="proven" data-system="Windows">UI Automation</td><td role="cell" class="proven" data-system="Linux, X11">AT-SPI2</td><td role="cell" data-system="Linux, Wayland">AT-SPI2, com posição confiável só no Sway</td></tr>
+      <tr role="row"><th role="rowheader" scope="row">Janelas, aplicativos e área de transferência</th><td role="cell" class="proven" data-system="macOS">As sete ações de janela</td><td role="cell" class="proven" data-system="Windows">As sete ações de janela</td><td role="cell" class="proven" data-system="Linux, X11">As sete ações de janela</td><td role="cell" data-system="Linux, Wayland">Janelas só no Sway</td></tr>
+      <tr role="row"><th role="rowheader" scope="row">Cursor na tela e tecla de emergência</th><td role="cell" class="proven" data-system="macOS">Seta</td><td role="cell" class="proven" data-system="Windows">Seta</td><td role="cell" class="proven" data-system="Linux, X11">Um quadrado, sem compositor; a seta não foi testada</td><td role="cell" data-system="Linux, Wayland">Não há: cursor só na imagem, e parada por comando</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="tools" id="ferramentas" aria-labelledby="t-ferramentas">
+  <h2 id="t-ferramentas">As 15 ferramentas</h2>
+  <div class="group">
+    <h3>Ver</h3>
+    <dl>
+      <div><dt>screen</dt><dd>Imagem de um monitor, de uma janela ou de um pedaço da última imagem.</dd></div>
+      <div><dt>tree</dt><dd>A árvore de acessibilidade em texto: papel, nome, valor, estado e lugar.</dd></div>
+      <div><dt>wait</dt><dd>Espera a tela mudar ou parar, ou um texto aparecer ou sumir.</dd></div>
+    </dl>
+  </div>
+  <div class="group">
+    <h3>Agir</h3>
+    <dl>
+      <div><dt>click</dt><dd>Num pixel da imagem ou num elemento pelo nome.</dd></div>
+      <div><dt>type</dt><dd>Digita no campo em foco ou no que você apontar.</dd></div>
+      <div><dt>key</dt><dd>Tecla ou atalho, com repetição.</dd></div>
+      <div><dt>drag</dt><dd>Arrasta de um lugar a outro.</dd></div>
+      <div><dt>scroll</dt><dd>Rola em linhas.</dd></div>
+      <div><dt>move</dt><dd>Leva o ponteiro.</dd></div>
+      <div><dt>element</dt><dd>Age pela acessibilidade, sem mexer o ponteiro.</dd></div>
+    </dl>
+  </div>
+  <div class="group">
+    <h3>Ambiente</h3>
+    <dl>
+      <div><dt>windows</dt><dd>Lista, foca, move, redimensiona, minimiza, maximiza, restaura e fecha.</dd></div>
+      <div><dt>apps</dt><dd>Lista, abre e encerra aplicativos.</dd></div>
+      <div><dt>clipboard</dt><dd>Lê e escreve texto na área de transferência.</dd></div>
+    </dl>
+  </div>
+  <div class="group">
+    <h3>Controle</h3>
+    <dl>
+      <div><dt>status</dt><dd>Sessão, permissões, parada, monitores e o que dá para fazer aqui.</dd></div>
+      <div><dt>batch</dt><dd>Até 50 ações em ordem, com uma imagem só no fim.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="stop" id="parar" aria-labelledby="t-parar">
+  <h2 id="t-parar">Quatro teclas param tudo</h2>
+  <p class="keys" role="img" aria-label="Ctrl, Alt, Shift e Esc juntas"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>Shift</kbd><kbd>Esc</kbd></p>
+  <div class="after">
+    <div>
+      <p>O botão e as teclas presas são soltos, e toda chamada passa a voltar <code>stopped</code>. No terminal, <code>deskgrip stop</code> faz o mesmo em todos os servidores abertos.</p>
+      <p>Só <code>deskgrip resume</code> retoma. Um agente que também tem terminal consegue rodar esse comando: a parada é um freio seu, não uma cerca contra ele.</p>
+    </div>
+    <figure>
+      <figcaption>Cada chamada fica escrita num arquivo local. O texto digitado entra só como quantidade de caracteres. Três linhas da sessão acima:</figcaption>
+      <pre tabindex="0"><code><!-- registro --><span>{&quot;args&quot;:{&quot;target&quot;:&quot;text_field[name='Nome']&quot;,<wbr>&quot;text&quot;:{&quot;chars&quot;:3}},<wbr>&quot;chars&quot;:47,<wbr>&quot;image&quot;:[640,<wbr>512],<wbr>&quot;ms&quot;:767,<wbr>&quot;result&quot;:&quot;ok&quot;,<wbr>&quot;time&quot;:&quot;2026-12-26T07:42:07.707Z&quot;,<wbr>&quot;tool&quot;:&quot;type&quot;}</span><span>{&quot;args&quot;:{&quot;for&quot;:&quot;text&quot;,<wbr>&quot;text&quot;:&quot;Cheguei&quot;},<wbr>&quot;chars&quot;:41,<wbr>&quot;image&quot;:[640,<wbr>512],<wbr>&quot;ms&quot;:592,<wbr>&quot;result&quot;:&quot;ok&quot;,<wbr>&quot;time&quot;:&quot;2026-12-26T07:42:12.839Z&quot;,<wbr>&quot;tool&quot;:&quot;wait&quot;}</span><span>{&quot;args&quot;:{&quot;window&quot;:&quot;Fixture 2&quot;},<wbr>&quot;chars&quot;:49,<wbr>&quot;image&quot;:[300,<wbr>232],<wbr>&quot;ms&quot;:83,<wbr>&quot;result&quot;:&quot;ok&quot;,<wbr>&quot;time&quot;:&quot;2026-12-26T07:42:15.888Z&quot;,<wbr>&quot;tool&quot;:&quot;screen&quot;}</span><!-- /registro --></code></pre>
+    </figure>
+  </div>
+</section>
+
+<section class="proof" id="gravacao" aria-labelledby="t-gravacao">
+  <h2 id="t-gravacao">A mesma tarefa, na tela de verdade</h2>
+  <div class="reel">
+    <video controls muted playsinline preload="metadata" width="648" height="520" poster="media/macos.jpg" aria-describedby="sobre-video"><source src="media/demo.mp4" type="video/mp4"></video>
+    <p id="sobre-video">O vídeo junta as 13 imagens que o deskgrip devolveu ao modelo no macOS 26, uma por segundo. A janela é a de teste do projeto e o cursor magenta é o do agente. Ele soma, escreve um nome, marca a caixa, arrasta o volume, rola a lista, abre a segunda janela, clica nela e volta. Não tem som.</p>
+  </div>
+  <p>Abaixo, a última imagem da mesma tarefa em cada sistema.</p>
+  <div class="prints">
+    <figure><img src="media/macos.jpg" width="640" height="512" loading="lazy" alt="Janela de teste no macOS com a contagem em 3, o nome Ana e Rui, a caixa marcada, o volume em 100 e o cursor magenta no alvo do meio"><figcaption>macOS 26</figcaption></figure>
+    <figure><img src="media/windows.jpg" width="642" height="512" loading="lazy" alt="A mesma janela no Windows, com a contagem em 3 e o cursor magenta no alvo do meio"><figcaption>Windows</figcaption></figure>
+    <figure><img src="media/linux.jpg" width="642" height="505" loading="lazy" alt="A mesma janela no Ubuntu, com a contagem em 3 e o cursor magenta no alvo do meio"><figcaption>Ubuntu 24.04, X11, sem a parte da segunda janela</figcaption></figure>
+  </div>
+</section>
+</main>
+
+<footer>
+  <p>Antes de usar, leia os <a href="https://github.com/edsuuu/deskgrip#limites-conhecidos">limites conhecidos</a>.</p>
+  <nav aria-label="Projeto">
+    <a href="https://github.com/edsuuu/deskgrip/blob/main/SECURITY.md">Segurança</a>
+    <a href="https://github.com/edsuuu/deskgrip/blob/main/CONTRIBUTING.md">Contribuir</a>
+    <a href="https://github.com/edsuuu/deskgrip/blob/main/LICENSE">Licença Apache-2.0</a>
+  </nav>
+</footer>
+<p class="status" role="status"></p>
+</body>
+</html>

@@ -1,0 +1,46 @@
+name: Algo não funciona
+description: Uma ferramenta falhou, agiu no lugar errado ou respondeu o que não devia
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Falha de segurança não vai aqui: veja o SECURITY.md.
+        Confira se o relato não mostra a sua chave, a sua tela ou os seus arquivos.
+  - type: dropdown
+    id: sistema
+    attributes:
+      label: Sistema
+      options: [macOS, Windows, "Linux, X11", "Linux, Wayland", Desktop simulado]
+    validations:
+      required: true
+  - type: input
+    id: versao
+    attributes:
+      label: Versão do sistema e do deskgrip
+      description: Do deskgrip, a saída de `deskgrip --version`
+    validations:
+      required: true
+  - type: input
+    id: cliente
+    attributes:
+      label: Cliente MCP, e se é por stdio ou por HTTP
+  - type: textarea
+    id: chamada
+    attributes:
+      label: A chamada e a resposta
+      description: A ferramenta, os argumentos e o texto que voltou
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: esperado
+    attributes:
+      label: O que você esperava
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Saída de `deskgrip doctor`
+      render: text

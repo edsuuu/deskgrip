@@ -1,0 +1,192 @@
+{
+  "calls": [
+    {
+      "args": {
+        "window": "deskgrip Fixture"
+      },
+      "image": "01.jpg",
+      "ms": 261,
+      "text": "vista 1 · imagem 640x512 = desktop 40,40 640x512",
+      "tool": "screen"
+    },
+    {
+      "args": {
+        "window": "deskgrip Fixture"
+      },
+      "ms": 84,
+      "text": "vista 1 · imagem 640x512\nwindow \"deskgrip Fixture\" @0,0 640x512\n  group \"\" @0,32 640x480\n    static_text \"Contagem: 0\" @40,48 160x20\n    button \"Somar\" @210,44 80x28\n    text_field \"Nome\" @40,84 220x26\n    static_text \"eco: \" @270,84 200x26\n    check_box \"Aceito\" @40,122 110x22\n    button \"Mostrar depois\" @160,120 130x28\n    slider \"Volume\" = 0 @40,161 240x20\n    static_text \"volume: 0\" @290,160 100x22\n    button \"Duplicado\" @40,196 90x28\n    button \"Duplicado\" @140,196 90x28\n    button \"Desligado\" [disabled] @240,196 90x28\n    button \"Segunda janela\" @340,196 130x28\n    static_text \"mods: \" @40,232 200x20\n    static_text \"Item 1\" @40,294 200x20\n    static_text \"Item 2\" @40,318 200x20\n    static_text \"Item 3\" @40,342 200x20\n    static_text \"Item 4\" @40,366 200x20\n    static_text \"Item 5\" @40,390 200x20\n    static_text \"Item 6\" @40,414 200x20\n    static_text \"Item 7\" @40,438 200x20\n    static_text \"Item 8\" @40,462 200x20\n    static_text \"Item 9\" @40,486 200x20\n    scroll_bar \"\" @270,294 10x186\n    static_text \"topo: Item 1\" @300,294 120x20\n    button \"Alvo NO\" @0,32 24x24\n    button \"Alvo NE\" @616,32 24x24\n    button \"Alvo SO\" @0,488 24x24\n    button \"Alvo SE\" @616,488 24x24\n    button \"Alvo C\" @308,260 24x24",
+      "tool": "tree"
+    },
+    {
+      "args": {
+        "target": "button[name='Somar']",
+        "window": "deskgrip Fixture"
+      },
+      "image": "02.jpg",
+      "ms": 688,
+      "text": "clique em 250,58 · vista 1 · imagem 640x512",
+      "tool": "click"
+    },
+    {
+      "args": {
+        "target": "text_field[name='Nome']",
+        "text": "Ana"
+      },
+      "image": "03.jpg",
+      "ms": 773,
+      "text": "digitei 3 caracteres · vista 1 · imagem 640x512",
+      "tool": "type"
+    },
+    {
+      "args": {
+        "target": "check_box[name='Aceito']"
+      },
+      "image": "04.jpg",
+      "ms": 827,
+      "text": "clique em 95,133 · vista 1 · imagem 640x512",
+      "tool": "click"
+    },
+    {
+      "args": {
+        "from": {
+          "target": "slider[name='Volume']"
+        },
+        "to": {
+          "target": "[name='volume: 0']"
+        }
+      },
+      "image": "05.jpg",
+      "ms": 2105,
+      "text": "arrasto de 160,171 a 340,171 · vista 1 · imagem 640x512",
+      "tool": "drag"
+    },
+    {
+      "args": {
+        "dy": 6,
+        "target": "[name='Item 3']"
+      },
+      "image": "06.jpg",
+      "ms": 825,
+      "text": "rolagem de 0,6 linhas em 140,352 · vista 1 · imagem 640x512",
+      "tool": "scroll"
+    },
+    {
+      "args": {
+        "target": "button[name='Mostrar depois']"
+      },
+      "image": "07.jpg",
+      "ms": 727,
+      "text": "clique em 225,134 · vista 1 · imagem 640x512",
+      "tool": "click"
+    },
+    {
+      "args": {
+        "for": "text",
+        "text": "Cheguei"
+      },
+      "image": "08.jpg",
+      "ms": 599,
+      "text": "esperei 550 ms · vista 1 · imagem 640x512",
+      "tool": "wait"
+    },
+    {
+      "args": {
+        "settle_ms": 1000,
+        "target": "button[name='Segunda janela']"
+      },
+      "image": "09.jpg",
+      "ms": 2186,
+      "text": "clique em 405,210 · vista 1 · imagem 640x512",
+      "tool": "click"
+    },
+    {
+      "args": {
+        "action": "move",
+        "window": "Fixture 2",
+        "x": 660,
+        "y": 0
+      },
+      "image": "10.jpg",
+      "ms": 754,
+      "text": "janela `Fixture 2` movida · vista 1 · imagem 640x512",
+      "tool": "windows"
+    },
+    {
+      "args": {
+        "window": "Fixture 2"
+      },
+      "image": "11.jpg",
+      "ms": 90,
+      "text": "vista 2 · imagem 300x232 = desktop 700,40 300x232",
+      "tool": "screen"
+    },
+    {
+      "args": {
+        "x": 80,
+        "y": 90
+      },
+      "image": "12.jpg",
+      "ms": 971,
+      "text": "clique em 80,90 · vista 2 · imagem 300x232",
+      "tool": "click"
+    },
+    {
+      "args": {
+        "actions": [
+          {
+            "args": {
+              "action": "focus",
+              "window": "deskgrip Fixture"
+            },
+            "tool": "windows"
+          },
+          {
+            "args": {
+              "window": "deskgrip Fixture"
+            },
+            "tool": "screen"
+          },
+          {
+            "args": {
+              "target": "button[name='Somar']"
+            },
+            "tool": "click"
+          },
+          {
+            "args": {
+              "target": "button[name='Somar']"
+            },
+            "tool": "click"
+          },
+          {
+            "args": {
+              "action": "set_value",
+              "target": "text_field[name='Nome']",
+              "value": "Ana e Rui"
+            },
+            "tool": "element"
+          },
+          {
+            "args": {
+              "target": "button[name='Alvo C']"
+            },
+            "tool": "move"
+          }
+        ]
+      },
+      "image": "13.jpg",
+      "ms": 1504,
+      "text": "1. windows: janela `deskgrip Fixture` em foco\n2. screen: vista 3 · imagem 640x512 = desktop 40,40 640x512\n3. click: clique em 250,58\n4. click: clique em 250,58\n5. element: set_value em text_field \"Nome\"\n6. move: ponteiro em 320,272\nvista 3 · imagem 640x512",
+      "tool": "batch"
+    },
+    {
+      "args": {
+        "window": "deskgrip Fixture"
+      },
+      "ms": 26,
+      "text": "vista 3 · imagem 640x512\nwindow \"deskgrip Fixture\" @0,0 640x512\n  group \"\" @0,32 640x480\n    static_text \"Contagem: 3\" @40,48 160x20\n    button \"Somar\" @210,44 80x28\n    text_field \"Nome\" = Ana e Rui @40,84 220x26\n    static_text \"eco: Ana e Rui\" @270,84 200x26\n    check_box \"Aceito\" [checked] @40,122 110x22\n    button \"Mostrar depois\" @160,120 130x28\n    static_text \"Cheguei\" @300,122 90x22\n    slider \"Volume\" = 100 @40,161 240x20\n    static_text \"volume: 100\" @290,160 100x22\n    button \"Duplicado\" @40,196 90x28\n    button \"Duplicado\" @140,196 90x28\n    button \"Desligado\" [disabled] @240,196 90x28\n    button \"Segunda janela\" @340,196 130x28\n    static_text \"mods: \" @40,232 200x20\n    static_text \"Item 3\" @40,282 200x20\n    static_text \"Item 4\" @40,306 200x20\n    static_text \"Item 5\" @40,330 200x20\n    static_text \"Item 6\" @40,354 200x20\n    static_text \"Item 7\" @40,378 200x20\n    static_text \"Item 8\" @40,402 200x20\n    static_text \"Item 9\" @40,426 200x20\n    static_text \"Item 10\" @40,450 200x20\n    static_text \"Item 11\" @40,474 200x20\n    static_text \"Item 12\" @40,498 200x14\n    scroll_bar \"\" @270,294 10x186\n    static_text \"topo: Item 3\" @300,294 120x20\n    button \"Alvo NO\" @0,32 24x24\n    button \"Alvo NE\" @616,32 24x24\n    button \"Alvo SO\" @0,488 24x24\n    button \"Alvo SE\" @616,488 24x24\n    button \"Alvo C\" @308,260 24x24",
+      "tool": "tree"
+    }
+  ],
+  "system": "macos"
+}

@@ -44,7 +44,8 @@ Nenhuma chamada ao sistema demora sem conferir a parada. `type` sai em pedaços 
 
 - **Coordenada é pixel da última imagem.** Toda posição que o modelo manda ou recebe (cliques, `region`, retângulos da árvore) está em pixels da vista atual. Antes da primeira imagem, a vista é o monitor principal na escala padrão. Não existe segundo sistema de coordenadas para o modelo.
 - **A vista só muda em `screen`.** As imagens devolvidas pelas ações usam a mesma vista, para os pixels continuarem valendo.
-- **Toda vista tem número.** Cada `screen` soma 1 no número da vista, e toda resposta com imagem ou retângulo diz `vista N`. `click`, `move`, `drag`, `scroll`, `screen` com `region` e `batch` aceitam `view`. Se ele vier e não for a vista atual, a chamada volta `invalid_argument` com o número atual, pede uma nova `screen` e não age. No HTTP `view` é obrigatório em toda chamada que leva pixel, porque outro cliente pode ter trocado a vista entre a imagem e o clique; no stdio, com um cliente só, é opcional.
+- **Toda vista tem número.** Cada `screen` soma 1 no número da vista, um número nunca volta a ser usado, e toda resposta com imagem ou retângulo diz `vista N`. `click`, `move`, `drag`, `scroll`, `screen` com `region` e `batch` aceitam `view`. Se ele vier e não for a vista atual, a chamada volta `invalid_argument` com o número atual, pede uma nova `screen` e não age. No HTTP `view` é obrigatório em toda chamada que leva pixel, porque outro cliente pode ter trocado a vista entre a imagem e o clique; no stdio, com um cliente só, é opcional.
+- **Vista que o cliente não soube não vale.** `screen` cuja imagem falhou e chamada cancelada devolvem a vista de antes, e o número gasto fica perdido. Lote que falha mantém a vista nova, porque a resposta dele já disse o número.
 - **A ordem é a de chegada.** Chamadas enviadas sem esperar a resposta rodam uma por vez, na ordem em que o servidor as leu.
 - **Agir não repete.** Clique, tecla e texto saem uma vez por chamada. Quem repete é a leitura (`wait`, `locate` com prazo).
 - **Erro do sistema não vira sucesso.** Sem permissão, bloqueado, recusado pelo sistema ou sem suporte: erro com código. Nada é tentado por outro caminho.
@@ -101,7 +102,8 @@ tests/
   common/mod.rs      sobe o servidor e a janela de teste, lê eventos, encerra pelo PID
   fake_*.rs          suíte sem janela, binário real com DESKGRIP_PLATFORM=fake
   real_*.rs          suíte com janela, #[ignore]; roda com DESKGRIP_E2E=1
-qa/                  roteiro e gravação da evidência
+examples/            run.rs faz as chamadas de tarefa.json e guarda imagens e sessão
+qa/                  inspector.sh (o MCP Inspector) e gravar.sh (a evidência na janela de teste)
 site/                página estática
 .github/workflows/   ci.yml nasce na tarefa 1 e é completado na 7; pages.yml na 8
 ```
@@ -140,6 +142,7 @@ pub struct Node {
     pub role: String, pub name: String, pub value: String,
     pub states: Vec<String>,            // disabled, focused, checked, expanded, selected, offscreen
     pub bounds: Option<Rect>, pub children: Vec<Node>,
+    pub cut: Option<usize>,             // quantos filhos ficaram de fora; Some(0): há mais, sem conta
 }
 pub struct Found { pub role: String, pub name: String, pub bounds: Option<Rect> }
 
@@ -166,7 +169,8 @@ pub trait Desktop: Send {
     fn key(&mut self, chord: &Chord) -> Result<(), Error>;
     fn release_all(&mut self);
 
-    fn tree(&mut self, scope: &Scope, depth: usize, max_nodes: usize) -> Result<Node, Error>;
+    fn tree(&mut self, scope: &Scope, selector: Option<&str>, depth: usize, max_nodes: usize)
+        -> Result<Vec<Node>, Error>;    // uma raiz sem seletor; uma por resultado com ele
     fn locate(&mut self, scope: &Scope, selector: &str) -> Result<Vec<Found>, Error>;
     fn perform(&mut self, scope: &Scope, selector: &str, action: ElementAction) -> Result<(), Error>;
 
@@ -174,7 +178,7 @@ pub trait Desktop: Send {
     fn window(&mut self, id_or_title: &str, action: WindowAction) -> Result<(), Error>;
     fn apps(&mut self) -> Result<Vec<AppInfo>, Error>;
     fn open_app(&mut self, name_or_path: &str, args: &[String]) -> Result<AppInfo, Error>;
-    fn quit_app(&mut self, name: &str) -> Result<(), Error>;
+    fn quit_app(&mut self, app: &AppInfo) -> Result<(), Error>;   // só pede; quem espera é a ferramenta
 
     fn clipboard_text(&mut self) -> Result<String, Error>;
     fn set_clipboard_text(&mut self, text: &str) -> Result<(), Error>;
@@ -182,8 +186,6 @@ pub trait Desktop: Send {
 ```
 
 A trait não tem `drag` nem sinal de parada: quem divide o trabalho e confere a parada é `tools/input.rs`, com chamadas curtas. Assim o desktop simulado e o real ficam iguais nisso.
-
-`RealDesktop` da tarefa 1 implementa `session`, `monitors` (só o principal), `capture`, `pointer`, `move_pointer` e `click`; o resto devolve `not_implemented` até a tarefa dona. `FakeDesktop` nasce completo.
 
 ### Unidade do desktop
 
@@ -237,7 +239,6 @@ O número da vista fica no `Dispatcher` (`view_id: u64`), não em `View`, que co
 | `ambiguous` | Seletor ou título com mais de um resultado; a mensagem lista até 8 candidatos |
 | `timeout` | Prazo de `wait` ou do sistema esgotado |
 | `platform` | Erro inesperado do sistema, com o texto dele |
-| `not_implemented` | Só durante o desenvolvimento. A tarefa 7 prova que não sobrou nenhum |
 
 ### Ferramentas
 
@@ -248,7 +249,7 @@ Quinze, com nomes curtos em inglês e descrição em inglês (é o que os modelo
 | `status` | | | Sessão, permissões, bloqueio, parada, monitores, vista atual, tabela do que há, versão |
 | `screen` | | `monitor` (índice), `window` (id ou trecho do título), `region` (`x`, `y`, `width`, `height` em pixels da última imagem), `view`, `max_edge`, `format` (`jpeg`\|`png`), `cursor` (padrão `true`) | Imagem e a linha `vista N · imagem LxA = desktop X,Y LxA`. Define a vista e soma 1 no número dela |
 | `tree` | | `app`, `window`, `selector`, `depth` (12), `max_nodes` (400) | Texto indentado: `papel "nome" = valor [estados] @x,y LxA`, retângulo em pixels da vista, com `vista N` na primeira linha; aviso de corte |
-| `wait` | | `for` (`change`\|`stable`\|`text`\|`element`\|`gone`\|`ms`), `text`, `target`, `ms`, `timeout_ms` (5000) | Texto com o tempo esperado e a imagem |
+| `wait` | | `for` (`change`\|`stable`\|`text`\|`element`\|`gone`\|`ms`), `text`, `target`, `ms`, `timeout_ms` (5000) | Texto com o tempo esperado e a imagem. `change` conta a partir da última imagem enviada; se algo agiu depois dela sem mandar imagem, a partir de agora |
 | `click` | sim | `x`, `y` ou `target`; `view`; `button`; `count` (1 a 3); `held` | Texto e imagem |
 | `move` | sim | `x`, `y` ou `target`; `view` | Texto e imagem |
 | `drag` | sim | `from` e `to`, cada um `{x, y}` ou `{target}`; `view`; `duration_ms` (400) | Texto e imagem |
@@ -256,7 +257,7 @@ Quinze, com nomes curtos em inglês e descrição em inglês (é o que os modelo
 | `type` | sim | `text`; `target` (foca antes) | Texto, com quantos caracteres saíram, e imagem |
 | `key` | sim | `combo` (`ctrl+shift+t`, `cmd+a`, `enter`, `f5`); `repeat` (1 a 100) | Texto e imagem |
 | `element` | sim | `target`; `action` (`press`\|`focus`\|`set_value`\|`toggle`\|`expand`\|`collapse`\|`select`\|`show_menu`\|`scroll_into_view`); `value`; `app`; `window` | Texto e imagem |
-| `windows` | menos `list` | `action` (`list`\|`focus`\|`move`\|`resize`\|`minimize`\|`maximize`\|`restore`\|`close`); `window`; `x`, `y`, `width`, `height` | Lista ou texto e imagem |
+| `windows` | menos `list` | `action` (`list`\|`focus`\|`move`\|`resize`\|`minimize`\|`maximize`\|`restore`\|`close`); `window`; `x`, `y`, `width`, `height` em pixels da última imagem, que `x` e `y` podem passar; `view` | Lista ou texto e imagem |
 | `apps` | menos `list` | `action` (`list`\|`open`\|`quit`); `name` (nome ou caminho); `args` | Lista ou texto e imagem |
 | `clipboard` | `set` | `action` (`get`\|`set`); `text` | Texto |
 | `batch` | sim | `actions` (lista de `{tool, args}`, até 50, sem `batch` dentro); `view`; `stop_on_error` (padrão `true`) | Uma linha por passo e a imagem final |
@@ -265,17 +266,17 @@ Quinze, com nomes curtos em inglês e descrição em inglês (é o que os modelo
 
 `view` é o número da vista de onde saíram os pixels. É obrigatório no HTTP em toda chamada que leva pixel: `x` e `y`, `from` e `to` com pixel, `region`, e `batch` que tenha um passo assim. Chamada só com `target` não precisa. Num lote o `view` é o do lote, e os passos não levam o seu; depois de um passo `screen`, os passos seguintes usam a vista nova, porque o lote roda inteiro sem outro cliente no meio.
 
-Entrada longa: `type` corta o texto em pedaços de até 20 caracteres sem partir grafema (`domain/keys.rs`, com `unicode-segmentation`) e chama `Desktop::type_text` uma vez por pedaço; `drag` chama `move_pointer`, `button_down`, `move_pointer` em passos ao longo de `duration_ms` e `button_up`; `key` com `repeat` chama `Desktop::key` uma volta por vez. Antes de cada pedaço, passo e volta, `Ctx::check_stop`. O tamanho do pedaço é uma constante com nome (`TYPE_CHUNK`), para diminuir se algum sistema digitar devagar demais para os 200 ms.
+Entrada longa: `type` corta o texto em pedaços de até 20 caracteres (8 no Windows, onde a `xa11y` espera 10 ms por caractere; o texto inteiro no Wayland, para a recusa sair antes da primeira tecla) sem partir grafema (`domain/keys.rs`, com `unicode-segmentation`) e chama `Desktop::type_text` uma vez por pedaço; `drag` chama `move_pointer`, `button_down`, `move_pointer` em passos ao longo de `duration_ms` e `button_up`; `key` com `repeat` chama `Desktop::key` uma volta por vez. Antes de cada pedaço, passo e volta, `Ctx::check_stop`. O tamanho do pedaço é uma constante com nome (`TYPE_CHUNK`), para diminuir se algum sistema digitar devagar demais para os 200 ms.
 
 Os esquemas e os limites de `tree` tomam como referência o servidor MCP da própria `xa11y` (`xa11y-0.17.0/src/mcp/tools.rs`, MIT): ele já resolveu nomes de argumento e cortes da árvore para os mesmos modelos.
 
-`overlay.rs` expõe `available()` e `click_through()`. `click_through()` devolve `true` só no sistema em que o `real_overlay` já provou o clique passante: é uma constante por sistema, que nasce `false` nos três, e `DESKGRIP_OVERLAY_TRUST=1` força `true` para o próprio teste. Com `false`, `dispatch.rs` manda `Hide` antes do clique ou do arrasto e `Show` depois. `Ctx::check_stop()` devolve `stopped` se a parada estiver ativa; é o que as ferramentas chamam entre pedaços, passos e voltas.
+O clique atravessa a janela do cursor nos três sistemas, provado por `real_overlay` com outro processo clicando nela; por isso ela fica no lugar durante o clique. `Ctx::check_stop()` devolve `stopped` se a parada estiver ativa; é o que as ferramentas chamam entre pedaços, passos e voltas.
 
 ### Linha de comando e ambiente
 
 `deskgrip [serve] [--http 127.0.0.1:PORTA] [--read-only] [--no-overlay] [--stop-key COMBO] [--max-edge N] [--settle-ms N] [--cursor-ms N] [--log-text]`, e `doctor`, `stop`, `resume`, `key`, `--version`. Argumentos lidos à mão, sem biblioteca. Sem arquivo de configuração: o cliente MCP já guarda a linha de comando.
 
-Ambiente: `DESKGRIP_HOME` (pasta de estado), `DESKGRIP_KEY` (chave do HTTP), `DESKGRIP_PLATFORM=fake` (desktop simulado), `DESKGRIP_OVERLAY_TRUST=1` (só para o teste do clique passante). `DESKGRIP_FAKE` liga cenários do simulado, separados por vírgula:
+Ambiente: `DESKGRIP_HOME` (pasta de estado), `DESKGRIP_KEY` (chave do HTTP), `DESKGRIP_PLATFORM=fake` (desktop simulado), `DESKGRIP_OVERLAY_SHOT` (grava em PNG o primeiro quadro da janela do cursor e sai). `DESKGRIP_FAKE` liga cenários do simulado, separados por vírgula:
 
 | Cenário | O que simula |
 |---|---|
@@ -284,6 +285,7 @@ Ambiente: `DESKGRIP_HOME` (pasta de estado), `DESKGRIP_KEY` (chave do HTTP), `DE
 | `slow` | Cada chamada de entrada demora 10 ms, para a parada cair no meio de `type`, `drag` e `key` com `repeat` |
 | `drift` | O ponteiro lido fica 10 pontos longe do último enviado, como se a pessoa tivesse mexido o mouse |
 | `uslayout` | `type_text` devolve `unsupported` para o que não é ASCII, como o Wayland com layout US |
+| `headless` | Sessão sem tela: `status` responde e o resto devolve `unsupported` |
 
 Pasta de estado: `~/Library/Application Support/deskgrip` no macOS, `%LOCALAPPDATA%\deskgrip` no Windows, `$XDG_STATE_HOME/deskgrip` (ou `~/.local/state/deskgrip`) no Linux. Criada com permissão 0700 no Unix. Guarda `actions.jsonl`, `STOP` e `http.key`.
 
@@ -292,7 +294,7 @@ Pasta de estado: `~/Library/Application Support/deskgrip` no macOS, `%LOCALAPPDA
 - **Thread principal**: com o recurso `overlay` ligado e sessão com janela, roda o laço do `eframe` (no macOS ele só pode morar ali). Sem isso, só espera o servidor terminar.
 - **Tokio** em `current_thread`, numa thread própria: a `rmcp`, no stdio ou no HTTP. Com uma thread só no protocolo, as tarefas que a `rmcp` cria por pedido começam na ordem em que os pedidos foram lidos.
 - **Desktop**: uma thread do sistema, dona do `Dispatcher`, lê uma fila `mpsc`. `call_tool` põe o pedido na fila na primeira linha, antes de qualquer `await`, e espera a resposta por um canal de uso único. Sem `Mutex` e sem `spawn_blocking`: a fila dá exclusão e ordem, e nenhuma chamada ao sistema roda na thread do Tokio.
-- **Entre elas**: `overlay.rs` recebe `CursorEvent { MoveTo(Point), Hide, Show, Quit }` por canal. A tecla de emergência chama `stop::trigger` direto, sem passar pela fila, senão ela esperaria a ação que quer parar. Entrada padrão fechada encerra o processo e fecha a janela do cursor.
+- **Entre elas**: `overlay.rs` guarda num `Mutex` o lugar pedido e o lugar em que a janela está. A thread do desktop pede com `move_to`, `hide` e `show` e, antes de capturar, espera com `rest` a janela parar. A tecla de emergência chama `stop::trigger` direto, sem passar pela fila, senão ela esperaria a ação que quer parar. Entrada padrão fechada encerra o processo e fecha a janela do cursor.
 
 ## Decisões
 
@@ -315,8 +317,8 @@ Cada linha: o que foi escolhido, o que ficou de fora e por quê.
 | Formato da imagem | JPEG qualidade 80, maior aresta 1568 | PNG sempre | Resposta bem menor para a mesma tela (o Piloto já usava JPEG; a razão exata não foi medida aqui). PNG fica a um argumento de distância |
 | Árvore | Texto indentado com corte | JSON | Menos tokens e mais fácil de ler pelo modelo. Limites de profundidade e de nós evitam resposta gigante |
 | Concorrência | Fila FIFO para uma thread do desktop, com o Tokio em `current_thread` | `Mutex` com `spawn_blocking`; paralelo | Um mouse, um teclado, uma tela. `Mutex` dá exclusão, não ordem: a `rmcp` cria uma tarefa por pedido (lido em `rmcp-3.17.0/src/service.rs`, `spawn_service_task`) e, medido, devolveu a segunda resposta antes da primeira. Com `click` e `type` enviados sem esperar, o texto poderia sair antes do clique, na janela errada |
-| Cursor | Janela pequena que segue o ponteiro, mais o desenho na imagem quando a janela não existe | Janela transparente em tela cheia, como no Piloto; nenhum cursor | Janela transparente grande é frágil no Windows (defeito aberto `egui#4451`, visto no `rewindeck`). A pequena não depende de cobrir o monitor. O que impede a janela de engolir o clique é o clique passante (`MousePassthrough`), tratado como requisito provado por sistema no `real_overlay`. Enquanto um sistema não tiver essa prova, a janela some antes do clique e volta depois. O canto 1 ponto abaixo e à direita do ponteiro só diminui a chance: em movimento a janela desliza atrás e pode ficar sob o ponteiro |
-| O cursor nas capturas | Aparece, de propósito | Esconder a janela a cada captura | O modelo precisa ver onde está o ponteiro. Só `cursor: false` esconde, e aí a janela some pelo tempo da captura |
+| Cursor | Janela pequena que segue o ponteiro, mais o desenho na imagem | Janela transparente em tela cheia, como no Piloto; nenhum cursor | Janela transparente grande é frágil no Windows (defeito aberto `egui#4451`, visto no `rewindeck`). A pequena não depende de cobrir o monitor. O que impede a janela de engolir o clique é o clique passante (`MousePassthrough`), tratado como requisito provado por sistema no `real_overlay`. Enquanto um sistema não tiver essa prova, a janela some antes do clique e volta depois. O canto 1 ponto abaixo e à direita do ponteiro só diminui a chance: em movimento a janela desliza atrás e pode ficar sob o ponteiro |
+| O cursor nas capturas | Sempre desenhado na imagem, também por cima da janela | Esconder a janela a cada captura | O modelo precisa ver onde está o ponteiro. Confiar só na janela deixou a imagem sem cursor quando ela não apareceu no X11. Só `cursor: false` esconde, e aí a janela some pelo tempo da captura |
 | Biblioteca de janela | `eframe` 0.38.1, só com `wgpu` | `glow` junto, com opção `--renderer`; `winit` + `softbuffer`; código nativo por sistema | É o padrão do programa e serve também à janela de teste. `softbuffer` não tem transparência. Um renderizador só: os dois juntos são duas pilhas gráficas no executável e mais uma combinação para testar por sistema, por uma janela de 32 × 32. `wgpu` porque o executor do Windows no GitHub não tem OpenGL moderno. A tarefa 1 mede a compilação nos três alvos; `glow` e `--renderer` só voltam com a falha registrada em `docs/decisoes.md` |
 | Recurso `overlay` | Recurso do Cargo, ligado por padrão | Sempre compilado | `--no-default-features` gera o servidor sem janela, para máquina sem tela, e deixa as tarefas paralelas compilarem em um minuto em vez de dez |
 | Parada de emergência | Arquivo `STOP` na pasta de estado mais marca em memória. A tecla e `deskgrip stop` param; só `deskgrip resume` retoma | Só tecla; tecla que para e retoma | O arquivo para todos os servidores abertos e funciona onde não há tecla global (Wayland). A tecla só para: quem aperta duas vezes no susto continua parado. Não há ferramenta que retome e, parado, o servidor não digita. Um agente com terminal consegue rodar `deskgrip resume`; contra isso não há barreira, e o README diz |
@@ -330,7 +332,7 @@ Cada linha: o que foi escolhido, o que ficou de fora e por quê.
 | Licença | Apache-2.0 | MIT | Regra do programa para ferramentas |
 | Instalação | Pela fonte ou pelo artefato do CI | Homebrew, winget, npm | Publicar em registro e assinar dependem do dono |
 
-Dependências diretas, declaradas pela tarefa 1 com versão exata: `rmcp =3.17.0` (`server`, `transport-io`, `transport-streamable-http-server`, sem os recursos padrão), `tokio =1.55.0` (`rt`, sem `rt-multi-thread`), `axum =0.8.9`, `serde =1.0.230`, `serde_json =1.0.157`, `xa11y =0.17.0` (sem `cli`, o que deixa de fora o servidor MCP dela), `arboard =3.7.0` (`wayland-data-control`), `image =0.25.10` (só `png` e `jpeg`), `base64 =0.23.1`, `unicode-segmentation =1.14.0` (já vem na árvore pelo `egui`; a tarefa 1 confere a versão no registro), `getrandom` (a versão já presente na árvore). Opcionais do recurso `overlay`: `eframe =0.38.1` e `egui =0.38.1` (`accesskit`, `wgpu`, `x11`, `wayland`), `global-hotkey =0.11.0`. Por sistema: `objc2-core-graphics =0.3.2` e `objc2-core-foundation =0.3.2`; `windows =0.101.0`; `x11rb =0.14.0` (`xtest`, `randr`). Só em teste: `rmcp` com `client` e `transport-child-process`. Sem `clap`, `chrono`, `anyhow`, `thiserror`, `tracing`.
+Dependências diretas, declaradas pela tarefa 1 com versão exata: `rmcp =3.17.0` (`server`, `transport-io`, `transport-streamable-http-server`, sem os recursos padrão), `tokio =1.55.0` (`rt`, sem `rt-multi-thread`), `axum =0.8.9`, `serde =1.0.230`, `serde_json =1.0.157`, `xa11y =0.17.0` (sem `cli`, o que deixa de fora o servidor MCP dela), `arboard =3.7.0` (`wayland-data-control`), `image =0.25.10` (só `png` e `jpeg`), `base64 =0.23.1`, `unicode-segmentation =1.14.0` (já vem na árvore pelo `egui`; a tarefa 1 confere a versão no registro), `getrandom` (a versão já presente na árvore). Do recurso `overlay` no macOS e no Windows: `winit =0.30.13`, a que o `eframe` já usa. Opcionais do recurso `overlay`: `eframe =0.38.1` e `egui =0.38.1` (`accesskit`, `wgpu`, `x11`, `wayland`), `global-hotkey =0.11.0`. Por sistema: `objc2 =0.6.5` e `objc2-app-kit =0.3.2`, `objc2-core-graphics =0.3.2` e `objc2-core-foundation =0.3.2`; `windows =0.101.0`; `x11rb =0.14.0` (`xtest`, `randr`). Só em teste: `rmcp` com `client` e `transport-child-process`. Sem `clap`, `chrono`, `anyhow`, `thiserror`, `tracing`.
 
 ## Plataformas
 
@@ -354,7 +356,7 @@ O que cada sistema permite. `status` responde esta tabela para a sessão em que 
 
 No macOS 26 em diante a leitura de janelas pela acessibilidade também exige Gravação de Tela (medido: `App::list()` recusou com essa explicação). Por isso `doctor` trata as duas como necessárias.
 
-"Provada" só entra na tabela do README depois de um job verde no CI rodando a suíte real naquele sistema. Antes disso a linha diz "não testado". Em todos os sistemas a janela do cursor some durante o clique até o `real_overlay` provar ali que o clique passa.
+"Provada" só entra na tabela do README depois de um job verde no CI rodando a suíte real naquele sistema. Antes disso a linha diz "não testado".
 
 ## Apostas
 
@@ -365,7 +367,7 @@ O que este plano supõe sem ter medido, quem confere primeiro e o que acontece s
 | O código real de Windows e de Linux funciona. Aqui ele só passa por `cargo check`; nunca foi executado | O CI, que nasce na tarefa 1. A tarefa 9 lê cada execução e corrige por sistema, em até 3 rodadas | O que não fechar fica "não testado" no README, com o motivo |
 | O `deskgrip` herda, no `macos-26`, as permissões que a imagem do GitHub dá ao `bash` e ao agente do executor. A própria `xa11y` não roda os testes Rust de integração do macOS no CI e concede a permissão por script aos binários de teste | `deskgrip doctor` é o primeiro passo do job | A suíte real do macOS aparece como pulada, nunca verde, e o macOS fica "não testado" no CI. A prova passa a depender de o dono liberar a Gravação de Tela neste Mac. Não se escreve no banco do TCC, nem no executor: é a mesma regra do produto |
 | No X11, remapear um keycode livre e devolver o mapa escreve o que o layout não tem, sem atrapalhar a foto do mapa que a `xa11y` guarda | Tarefa 3 escreve; o job do Ubuntu, com layout US, digita `olá, mundo ✓ 日本` e depois um atalho | O X11 passa a declarar a mesma limitação do Wayland, e o critério 9 fica "parcial no X11" no README e em `docs/validacao.md`. Nunca afrouxado em silêncio |
-| A janela do cursor é transparente, não recebe foco e deixa o clique passar | Tarefa 6; `real_overlay` em cada sistema | Sem transparência: marcador quadrado. Sem clique passante: a janela continua sumindo durante o clique, ou não abre naquele sistema |
+| A janela do cursor é transparente, não recebe foco e deixa o clique passar | Tarefa 6; `real_overlay` em cada sistema | Sem transparência: marcador quadrado. Confirmada nos três |
 | `wgpu` sozinho compila para os três alvos e abre janela nos executores sem placa de vídeo (WARP no Windows, lavapipe no Ubuntu) | Tarefa 1 mede a compilação; o CI mede a janela | `glow` volta só para o sistema que falhar, com a falha em `docs/decisoes.md` |
 | A árvore do AccessKit da janela de teste aparece para a `xa11y` nos três sistemas | Tarefa 4 aqui, se houver permissão; o CI | Ligar `toolkit-accessibility` no executor do Linux; se não fechar, registrar e trocar o controle que não aparece |
 | A conta de unidade vale a 150% no Windows | Teste de unidade. Ninguém confere em tela: o executor roda a 100% | Fica "não testada" no README até alguém conferir |
@@ -405,10 +407,10 @@ O que este plano supõe sem ter medido, quem confere primeiro e o que acontece s
 | Clique fora da imagem | `invalid_argument` com o tamanho da imagem atual |
 | Árvore enorme | Corta em `max_nodes` e diz quantos ficaram de fora |
 | Texto com quebra de linha em `type` | Vira a tecla Enter; documentado |
-| Janela do cursor não sobe (sem tela, Wayland, sem GPU) | O servidor segue sem ela; o cursor vai na imagem; `status` mostra `indisponível` com o motivo |
+| Janela do cursor não sobe (sem tela, Wayland, sem GPU) | O servidor segue sem ela; o cursor vai na imagem; `status` diz o motivo |
 | Tecla de emergência já usada por outro programa | Aviso no erro padrão e em `status`; `deskgrip stop` continua valendo |
 | Cliente fecha a conexão | Entrada padrão fechada: solta tudo, fecha a janela do cursor, sai com 0 |
-| Dois servidores abertos | Os dois funcionam; o arquivo `STOP` para os dois |
+| Dois servidores abertos | O arquivo `STOP` para os dois. No macOS, a captura do segundo pode estourar o prazo de 10 s e voltar `timeout`: defeito do ScreenCaptureKit com dois processos do mesmo programa, visto no CI |
 | Disco cheio no registro | A ação segue; o erro do registro vai para o erro padrão uma vez |
 | Erro inesperado da biblioteca | `platform` com o texto original; o processo não cai |
 
@@ -424,7 +426,7 @@ Janela "deskgrip Fixture", 640 × 480 pontos, sempre na posição 40,40, tema cl
 | Botão `Mostrar depois` | Depois de 1 s cria o rótulo `Cheguei` | `fixture: late` |
 | Lista `Itens` (50 linhas), rótulo `topo: Item K` | Rola | `fixture: scroll K` |
 | Controle `Volume` (0 a 100), rótulo `volume: N` | Arrasta | `fixture: drag Volume N` |
-| Alvos `Alvo NO`, `NE`, `SO`, `SE`, `C` (24 × 24) | Cada um conta cliques, com botão e contagem | `fixture: click Alvo NE right 2` |
+| Alvos `Alvo NO`, `NE`, `SO`, `SE`, `C` (24 × 24) | Cada um conta cliques, com botão e contagem | `fixture: click Alvo NE right 2`, com as modificadoras no fim, se houver |
 | Dois botões `Duplicado` | Para o caso `ambiguous` | |
 | Botão `Desligado` | Desabilitado | |
 | Botão `Segunda janela` | Abre a janela `Fixture 2` | `fixture: window 2` |
@@ -436,9 +438,9 @@ Janela "deskgrip Fixture", 640 × 480 pontos, sempre na posição 40,40, tema cl
 
 Pedido do dono: uma tela com o cursor do agente andando entre janelas e as chamadas MCP ao lado, em sincronia; preto, branco e magenta de cursor.
 
-**Ideia única.** A página é um palco: um desktop desenhado a traço branco sobre preto, três janelas, e um cursor magenta que executa uma tarefa de verdade. Na coluna ao lado correm as chamadas MCP dessa tarefa, em fonte mono; a linha ativa acende em magenta no mesmo instante em que o cursor age. Clicar numa chamada leva o cursor até aquele passo. **Magenta só aparece onde o agente está agindo**: cursor, rastro do clique, chamada ativa e foco do teclado. Nenhum botão, título ou enfeite é magenta. Se trocar o nome, a página não serve a outro projeto.
+**Ideia única.** A página é um palco: um desktop desenhado a traço branco sobre preto, três janelas (a de teste, a segunda dela e a imagem que volta ao modelo), e um cursor magenta que executa uma tarefa de verdade. Na coluna ao lado correm as chamadas MCP dessa tarefa, em fonte mono; a linha ativa acende em magenta no mesmo instante em que o cursor age. Clicar numa chamada leva o cursor até aquele passo. **Magenta só aparece onde o agente está agindo**: cursor, rastro do clique, chamada ativa e foco do teclado. Nenhum botão, título ou enfeite é magenta. Se trocar o nome, a página não serve a outro projeto.
 
-**Dados reais.** As chamadas da coluna vêm de `site/data/sessao.json`, gerado de uma sessão executada (primeiro contra o desktop simulado; a tarefa 9 troca pela sessão gravada na janela de teste). Nada de chamada inventada.
+**Dados reais.** As chamadas da coluna vêm de `site/data/sessao.json`, gravada no macOS do Actions, na janela de teste. `qa/palco.mjs` escreve em `site/index.html` o desenho do palco, a lista e as três linhas do registro, a partir dela; `qa/palco.mjs --conferir` falha se a página e a sessão se separarem. Nada de chamada inventada.
 
 **Primeira dobra.** Palco à esquerda (dois terços), chamadas à direita, título por cima do canto do palco. Em 375 px: palco em cima, chamadas embaixo em faixa de três linhas que acompanha o passo.
 
@@ -458,13 +460,13 @@ Pedido do dono: uma tela com o cursor do agente andando entre janelas e as chama
 
 Contrastes calculados pela fórmula da WCAG 2.1. Espaço em múltiplos de 4: 4, 8, 12, 16, 24, 32, 48, 72, 112. Traço de 1 px. Cantos retos nas janelas do palco; 2 px nas teclas.
 
-**Tipografia.** Títulos em Unbounded (OFL 1.1), peso 700 a 900, `clamp(2.75rem, 8vw, 7rem)`, entrelinha 0,95. Chamadas, código e rótulos em Geist Mono (OFL 1.1), 0,8125 a 0,9375 rem. Texto corrido na fonte do sistema, 1 rem com entrelinha 1,6. Os WOFF2 vêm dos pacotes `@fontsource-variable/unbounded` e `@fontsource-variable/geist-mono`, do registro do npm, com versão presa, e ficam em `site/fonts/` com o arquivo da licença. Nenhuma das duas é usada por outro projeto do programa (conferido nos `docs/` dos irmãos).
+**Tipografia.** Títulos em Unbounded (OFL 1.1), em peso alto e abaixo de 56 px, para o palco ser o maior elemento da dobra. Chamadas, código e rótulos em Geist Mono (OFL 1.1), 0,8125 a 0,9375 rem. Texto corrido na fonte do sistema, 1 rem com entrelinha 1,6. Os WOFF2 vêm dos pacotes `@fontsource-variable/unbounded` e `@fontsource-variable/geist-mono`, do registro do npm, com versão presa, e ficam em `site/fonts/` com o arquivo da licença. Nenhuma das duas é usada por outro projeto do programa (conferido nos `docs/` dos irmãos).
 
 **Cursor.** Uma seta só, definida em `domain/cursor.rs` como polígono numa caixa de 24 × 24: `(0,0) (0,17) (4.6,13.1) (7.8,20.4) (10.6,19.2) (7.5,12) (13.2,12)`. Preenchimento `#FF2BD6`, contorno branco de 1,5. É a mesma na janela do cursor, no desenho da imagem, no SVG da página e no ícone do site.
 
 **Movimento.** Viagem do cursor em 420 ms, `cubic-bezier(.2,.8,.2,1)`; pulso do clique em 160 ms; a chamada acende junto. Com `prefers-reduced-motion`, o palco mostra o estado final e os passos viram lista numerada. Sem JavaScript, o palco é um SVG parado e as chamadas são uma lista legível. JavaScript próprio, sem biblioteca.
 
-**Conferência.** 375, 768 e 1440 px, claro e escuro, guardados em `docs/evidencias/design/`. Foco visível por teclado em todo controle; o palco tem botões de pausar e de passo.
+**Conferência.** 320, 375, 768, 1024, 1440 e 1920 px, claro e escuro, em Chromium, Firefox e WebKit, no Actions (`qa/site.mjs`); a seleção das fotos fica em `docs/evidencias/design/`. Foco visível por teclado em todo controle; o palco tem botões de pausar e de passo.
 
 ## Protótipo
 

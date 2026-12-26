@@ -1,0 +1,19 @@
+name: Ideia
+description: Algo que o deskgrip ainda não faz
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problema
+    attributes:
+      label: O que você tentou fazer com o agente e não deu
+    validations:
+      required: true
+  - type: textarea
+    id: hoje
+    attributes:
+      label: Como você contorna hoje
+  - type: textarea
+    id: sistemas
+    attributes:
+      label: Em quais sistemas isso existe
+      description: macOS, Windows, X11 e Wayland têm caminhos diferentes. Se souber por qual API, diga
