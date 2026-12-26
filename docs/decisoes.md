@@ -1,6 +1,6 @@
 # Decisões
 
-> **Nota de 26/12/2026.** Cada entrada vale para a data dela. O que elas dizem não ter rodado por falta de publicação já rodou: a suíte real em macOS, Windows e Ubuntu com X11 ([51925668679](https://github.com/edsuuu/deskgrip/actions/runs/51925668679)) e a publicação da página ([51925668641](https://github.com/edsuuu/deskgrip/actions/runs/51925668641)). Wayland segue não testado. O estado atual está em [validacao.md](validacao.md).
+> **Nota de 26/12/2026.** Cada entrada vale para a data dela. O que elas dizem não ter rodado por falta de publicação já rodou: a suíte real em macOS, Windows e Ubuntu com X11 ([51925668679](https://github.com/edsuuu/deskgrip/actions/runs/51925668679)) e a publicação da página ([51925668641](https://github.com/edsuuu/deskgrip/actions/runs/51925668641)). Do Wayland, só a árvore e o elemento, no Sway, nas últimas entradas. O estado atual está em [validacao.md](validacao.md).
 
 Registro curto do que foi decidido sem parar para pedir aprovação. O motivo completo de cada decisão técnica está em `docs/arquitetura.md`, seção "Decisões".
 
@@ -371,3 +371,29 @@ O job `wayland` nunca tinha passado. O motivo escrito na etapa 4 estava incomple
 | No Sway, janela que se publica sem nome na acessibilidade ficava sem título, e `window` não a achava. O X11 já completava o título | O título vem do `swaymsg -t get_tree`, pelo processo e pelo lugar da janela |
 
 `wayland-client` virou dependência direta, na versão que a `xa11y` e a `arboard` já traziam. Prova: execução [51991500214](https://github.com/edsuuu/deskgrip/actions/runs/51991500214), com os três sistemas e o `wayland` verdes. O portal de captura não respondia no executor e não foi tentado de novo: captura, mouse e teclado no Wayland seguem não testados.
+
+## 26/12/2026, o lugar dos controles no Sway
+
+A `tree` do job mostrava a janela em `0,25` e "Contagem" em `40,16`, acima dela. A janela vinha do Sway; o controle, do programa, que no Wayland não sabe onde está. Uma sonda provisória perguntou a cada programa onde ele acha que a própria janela está ([51994050709](https://github.com/edsuuu/deskgrip/actions/runs/51994050709) e [51995381444](https://github.com/edsuuu/deskgrip/actions/runs/51995381444)), com o Sway 1.9:
+
+| Programa | De onde conta | Tamanho que dá à janela |
+|---|---|---|
+| Janela de teste (`egui`), GTK 3 e Qt 6 comuns, Chrome em tela cheia | Da janela | Igual ao do Sway |
+| Janela de teste no XWayland | Da tela | Igual ao do Sway |
+| GTK 3 com barra de título própria | Da sombra em volta da janela | 352x299, contra 300x247 do Sway |
+| Chrome lado a lado com outras | Da sombra em volta da janela | 20 px a mais na altura |
+| GTK 4 | Da janela, só quando perguntado assim | A `xa11y` não devolve retângulo nenhum |
+
+| Decisão | Por quê |
+|---|---|
+| Somar a diferença entre onde o Sway põe a janela e onde o programa diz que ela está | Uma conta só serve aos dois jeitos: no XWayland a diferença é zero. Nada depende do nome do programa |
+| Tamanhos diferentes: sem retângulo | A diferença é a sombra ou a escala, e o Sway não diz quanto dela fica de cada lado. O erro seria de 10 px no Chrome e de 26 no GTK 3, o bastante para acertar o controle vizinho |
+| A conta parte do conteúdo da janela (`rect` mais `window_rect`), e não do canto dela | O Sway desenha 2 px de borda, que o programa não conta |
+| Sem resposta do `swaymsg`, também sem retângulo | Antes sairia o contado da janela |
+| Janela do processo achada pelo título e, entre várias, pelo tamanho. Em dúvida, nenhuma | Pelo lugar, duas janelas sem nome lado a lado ganhavam o mesmo título, porque as duas se dizem em `0,0` |
+| Duas janelas na acessibilidade que caem na mesma do Sway: a sem nome continua sem | O Chrome publica uma segunda janela, sem nome, que o Sway não conhece |
+| `zbus` como dependência direta, na versão que a `xa11y` já traz | O retângulo da janela que a `xa11y` devolve já vem trocado pelo do Sway: o que o programa disse só se lê perguntando de novo |
+| Só no Sway | Nos outros compositores não há de onde tirar a posição da janela. X11, macOS e Windows seguem com o retângulo como vinha |
+| O job `wayland` perdeu o `continue-on-error` | Ele passa, e agora reprova a execução: com a falha posta de propósito, a [51995606650](https://github.com/edsuuu/deskgrip/actions/runs/51995606650) saiu vermelha só por ele |
+
+O clique de mouse não roda nesse executor: `/dev/uinput` é só do administrador, e a permissão não se concede por script. No lugar dele, o teste recorta a tela com o `grim` onde a `tree` diz que está o "Alvo C" e confere que o laranja começa exatamente ali. Sem a correção o mesmo teste falha, com "Contagem" em `40,16` fora da janela (no log da [51995012190](https://github.com/edsuuu/deskgrip/actions/runs/51995012190), uma sonda que só registra e por isso aparece verde). Prova com tudo verde: [51997534278](https://github.com/edsuuu/deskgrip/actions/runs/51997534278).

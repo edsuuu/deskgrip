@@ -12,6 +12,8 @@ mod clipboard;
 mod element;
 mod input;
 mod monitors;
+#[cfg(target_os = "linux")]
+mod place;
 mod session;
 mod tree;
 #[cfg(target_os = "linux")]
@@ -162,6 +164,37 @@ impl Desktop for RealDesktop {
 
     fn set_clipboard_text(&mut self, text: &str) -> Result<(), Error> {
         clipboard::write(self, text)
+    }
+}
+
+/// Fora do Linux o programa já responde na unidade da tela.
+#[cfg(not(target_os = "linux"))]
+mod place {
+    use xa11y::Element;
+
+    use crate::platform::Rect;
+
+    pub struct Placer;
+
+    #[derive(Clone, Copy)]
+    pub enum Spot {}
+
+    impl Placer {
+        pub fn new() -> Self {
+            Self
+        }
+
+        pub fn spot(&self, _element: &Element) -> Option<Spot> {
+            None
+        }
+
+        pub fn bounds(&self, element: &Element, _spot: Option<Spot>) -> Option<Rect> {
+            element.bounds.map(super::rect)
+        }
+    }
+
+    pub fn is_window(_element: &Element) -> bool {
+        false
     }
 }
 

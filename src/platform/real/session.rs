@@ -43,6 +43,10 @@ fn support(tool: &str, display: Display, has_sway: bool) -> (Support, &'static s
             Support::Partial,
             "o retângulo de cada elemento só é confiável no Sway",
         ),
+        ("tree" | "element", _) => (
+            Support::Partial,
+            "programa em GTK 4, ou que desenha a própria moldura, vem sem retângulo",
+        ),
         ("windows", _) if !has_sway => (
             Support::Unavailable,
             "no Wayland, só o Sway deixa mexer nas janelas",
@@ -60,7 +64,7 @@ fn support(tool: &str, display: Display, has_sway: bool) -> (Support, &'static s
     }
 }
 
-fn has_sway() -> bool {
+pub fn has_sway() -> bool {
     cfg!(target_os = "linux") && std::env::var_os("SWAYSOCK").is_some()
 }
 
@@ -294,7 +298,7 @@ mod tests {
         assert_eq!(wayland("windows", false), Support::Unavailable);
         assert_eq!(wayland("windows", true), Support::Ok);
         assert_eq!(wayland("apps", false), Support::Partial);
-        for tool in ["screen", "move", "type", "clipboard"] {
+        for tool in ["screen", "move", "type", "clipboard", "tree", "element"] {
             assert_eq!(wayland(tool, true), Support::Partial, "{tool}");
         }
         assert_eq!(wayland("click", false), Support::Ok);

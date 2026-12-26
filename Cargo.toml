@@ -66,6 +66,8 @@ winit = { version = "=0.30.13", default-features = false, optional = true }
 [target.'cfg(target_os = "linux")'.dependencies]
 # Já vem pela `xa11y` e pela `arboard`; aqui só lê o tamanho da tela.
 wayland-client = "=0.31.15"
+# Já vem pela `xa11y`; aqui só pergunta ao programa onde ele acha que a janela está.
+zbus = { version = "=5.19.0", default-features = false, features = ["async-io", "blocking-api"] }
 x11rb = { version = "=0.14.0", features = ["randr", "resource_manager", "xtest"] }
 
 [dev-dependencies]

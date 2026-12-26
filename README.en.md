@@ -39,7 +39,7 @@ To register the simulated desktop, set `DESKGRIP_PLATFORM=fake` in the client's 
 
 ## Known limits
 
-- What has actually run on each system is in the [table in the Portuguese README](README.md#o-que-está-provado). Windows display scales other than 100% are untested. On Wayland, only reading the tree and pressing a button by name were tested, on Sway.
+- What has actually run on each system is in the [table in the Portuguese README](README.md#o-que-está-provado). Windows display scales other than 100% are untested. On Wayland, only reading the tree, pressing a button by name and where each control is on the screen were tested, on Sway. There, GTK 4 programs and windows that draw their own frame come without a rectangle, and `click` with `target` refuses.
 - On Wayland, `type` only writes what the active layout has, and the portal writes each capture to disk before it is deleted.
 - deskgrip is built on [`xa11y`](https://crates.io/crates/xa11y), which ships an MCP server of its own, `xa11y mcp`.
 

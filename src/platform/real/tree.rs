@@ -2,7 +2,8 @@ use std::time::Duration;
 
 use xa11y::{Capture, CaptureOptions, Toggled};
 
-use super::{element, rect, translate};
+use super::place::{self, Placer, Spot};
+use super::{element, translate};
 use crate::error::{Code, Error};
 use crate::platform::{Node, Scope};
 
@@ -22,13 +23,14 @@ pub fn read(
             .max_nodes(nodes)
             .timeout(TIMEOUT)
     };
+    let placer = Placer::new();
     let Some(selector) = selector else {
         let place = element::resolve(scope)?;
         let capture = match &place.window {
             Some(window) => window.capture(&options(max_nodes)),
             None => place.app.capture(&options(max_nodes)),
         };
-        return Ok(vec![node(&capture.map_err(translate)?, 0)]);
+        return Ok(vec![root(&capture.map_err(translate)?, &placer)]);
     };
     let found = element::find(scope, selector)?;
     let mut waiting = found.len();
@@ -44,7 +46,7 @@ pub fn read(
             capture => capture?,
         };
         left = left.saturating_sub(capture.nodes.len());
-        nodes.push(node(&capture, 0));
+        nodes.push(root(&capture, &placer));
     }
     if let Some(last) = nodes.last_mut().filter(|_| waiting > 0) {
         last.cut = Some(waiting + last.cut.unwrap_or_default());
@@ -52,8 +54,18 @@ pub fn read(
     Ok(nodes)
 }
 
-fn node(capture: &Capture, index: usize) -> Node {
+fn root(capture: &Capture, placer: &Placer) -> Node {
+    node(capture, 0, placer, placer.spot(capture.root()))
+}
+
+/// `spot` é a do pai: só uma janela tem a sua.
+fn node(capture: &Capture, index: usize, placer: &Placer, spot: Option<Spot>) -> Node {
     let read = &capture.nodes[index];
+    let spot = if place::is_window(read) {
+        placer.spot(read)
+    } else {
+        spot
+    };
     let left_out = read
         .children_count
         .map_or(0, |total| total.saturating_sub(read.children.len()));
@@ -72,12 +84,12 @@ fn node(capture: &Capture, index: usize) -> Node {
         name: read.name.clone().unwrap_or_default(),
         value,
         states: states(&read.states),
-        bounds: read.bounds.map(rect),
+        bounds: placer.bounds(read, spot),
         cut: read.children_truncated.then_some(left_out),
         children: read
             .children
             .iter()
-            .map(|child| node(capture, *child))
+            .map(|child| node(capture, *child, placer, spot))
             .collect(),
     }
 }

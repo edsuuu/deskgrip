@@ -53,7 +53,8 @@ Fora da tabela, o clique que abre a segunda janela, que pede 1000 ms de espera e
 
 ## O que falta provar
 
-- Wayland, fora ler a árvore e apertar um botão pelo nome no Sway, que passaram na execução [51991500214](https://github.com/edsuuu/deskgrip/actions/runs/51991500214). Ali o lugar dos controles saiu contado a partir da janela, e não da tela: `click` com `target` pode errar pela posição da janela.
+- Wayland, fora ler a árvore, apertar um botão pelo nome e dizer onde cada controle está na tela, no Sway, que passaram na execução [51997534278](https://github.com/edsuuu/deskgrip/actions/runs/51997534278). O lugar foi conferido com a janela de teste em dois lugares, como programa do Wayland e do XWayland: todo controle dentro da janela que o Sway informa, e um alvo laranja pintado no ponto exato que a `tree` disse. O clique de mouse não rodou: ele escreve em `/dev/uinput`, que no executor é só do administrador, e a permissão não se concede por script.
+- No Sway, `click` com `target` em programa sem retângulo (GTK 4 e janela que desenha a própria moldura) recusa com `unsupported`. Escala de tela diferente de 100% e mais de uma tela no Sway não foram testadas.
 - Windows com escala diferente de 100%, tela Retina e mais de um monitor de verdade.
 - X11 com compositor, onde o cursor é a seta transparente.
 - Tela bloqueada, pedido de senha e permissão negada de verdade.

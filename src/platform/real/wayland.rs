@@ -90,31 +90,58 @@ impl Dispatch<wl_output::WlOutput, ()> for Outputs {
     }
 }
 
-/// Processo, retângulo e título de cada janela do Sway. `None` nos outros.
-pub fn sway_titles() -> Option<Vec<(u32, Rect, String)>> {
+/// Uma janela como o Sway a conhece, na unidade do desktop.
+#[derive(Debug, PartialEq)]
+pub struct SwayWindow {
+    pub pid: u32,
+    pub title: String,
+    /// Com a borda que o Sway desenha.
+    pub frame: Rect,
+    /// Só o que o programa desenha.
+    pub content: Rect,
+}
+
+/// `None` se o Sway não responde.
+pub fn sway_windows() -> Option<Vec<SwayWindow>> {
     let output = std::process::Command::new("swaymsg")
         .args(["-t", "get_tree", "-r"])
         .stdin(std::process::Stdio::null())
         .output()
         .ok()?;
-    Some(titles(&serde_json::from_slice(&output.stdout).ok()?))
+    Some(windows(&serde_json::from_slice(&output.stdout).ok()?))
 }
 
 /// Só a janela tem processo: saída, área de trabalho e divisão ficam de fora.
-fn titles(node: &Value) -> Vec<(u32, Rect, String)> {
-    let window = || {
-        let side = |name: &str| node["rect"][name].as_f64();
-        Some((
-            u32::try_from(node["pid"].as_u64()?).ok()?,
-            Rect::new(side("x")?, side("y")?, side("width")?, side("height")?),
-            node["name"].as_str()?.to_owned(),
+fn windows(node: &Value) -> Vec<SwayWindow> {
+    let area = |name: &str| {
+        let side = |side: &str| node[name][side].as_f64();
+        Some(Rect::new(
+            side("x")?,
+            side("y")?,
+            side("width")?,
+            side("height")?,
         ))
+    };
+    let window = || {
+        let frame = area("rect")?;
+        // Este vem contado do canto do outro.
+        let content = area("window_rect")?;
+        Some(SwayWindow {
+            pid: u32::try_from(node["pid"].as_u64()?).ok()?,
+            title: node["name"].as_str().unwrap_or_default().to_owned(),
+            frame,
+            content: Rect {
+                x: frame.x + content.x,
+                y: frame.y + content.y,
+                ..content
+            },
+        })
     };
     let children = ["nodes", "floating_nodes"]
         .into_iter()
         .filter_map(|name| node[name].as_array())
         .flatten()
-        .flat_map(titles);
+        .flat_map(windows);
     window().into_iter().chain(children).collect()
 }
 
@@ -127,18 +154,21 @@ mod tests {
     #[test]
     fn finds_tiled_and_floating_windows_in_the_sway_tree() {
         let rect = json!({"x": 0, "y": 25, "width": 1280, "height": 695});
-        let window = |pid: u32, name: &str| json!({"pid": pid, "name": name, "rect": rect});
+        let inside = json!({"x": 2, "y": 0, "width": 1276, "height": 693});
+        let window = |pid: u32, name: &str| json!({"pid": pid, "name": name, "rect": rect, "window_rect": inside});
         let tree = json!({"name": "root", "rect": rect, "nodes": [{
             "name": "1",
             "rect": rect,
             "nodes": [window(7, "Uma")],
             "floating_nodes": [window(8, "Outra")]
         }]});
-        let area = Rect::new(0.0, 25.0, 1280.0, 695.0);
-        assert_eq!(
-            titles(&tree),
-            [(7, area, "Uma".to_owned()), (8, area, "Outra".to_owned())]
-        );
+        let found = |pid: u32, title: &str| SwayWindow {
+            pid,
+            title: title.to_owned(),
+            frame: Rect::new(0.0, 25.0, 1280.0, 695.0),
+            content: Rect::new(2.0, 25.0, 1276.0, 693.0),
+        };
+        assert_eq!(windows(&tree), [found(7, "Uma"), found(8, "Outra")]);
     }
 
     #[test]
