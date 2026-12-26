@@ -7,6 +7,7 @@ const REST = 900;
 const BETWEEN = 260;
 const KEYSTROKE = 90;
 const EASE = 'cubic-bezier(.2,.8,.2,1)';
+const RETURNED = { width: 300, bar: 24 };
 const OPENED_AT = { x: 760, y: 120 };
 
 const numbers = (text, pattern) => (text.match(pattern) ?? []).slice(1).map(Number);
@@ -124,6 +125,9 @@ class Stage {
     copy.querySelector('clipPath')?.remove();
     const cursor = this.cursor.cloneNode(true);
     cursor.style.transform = `translate(${state.cursor.x - state.view.x}px,${state.cursor.y - state.view.y}px)`;
+    const scale = RETURNED.width / Number(shown.querySelector('.frame').getAttribute('width'));
+    this.picture.classList.toggle('small', shown === this.main);
+    this.picture.style.transform = `translateY(${RETURNED.bar}px) scale(${scale})`;
     this.picture.replaceChildren(...copy.childNodes, cursor);
   }
 
@@ -136,7 +140,9 @@ class Stage {
       if (isActive) row.firstElementChild.setAttribute('aria-current', 'step');
     });
     const row = this.rows[index];
-    this.list.scrollTop = row.offsetTop - this.list.offsetTop - (this.list.clientHeight - row.offsetHeight) / 2;
+    const centered = row.offsetTop - (this.list.clientHeight - row.offsetHeight) / 2;
+    const first = this.rows.find((other) => other.offsetTop >= centered) ?? row;
+    this.list.scrollTop = first.offsetTop - this.rows[0].offsetTop;
   }
 
   clear() {

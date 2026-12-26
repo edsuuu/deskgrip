@@ -78,7 +78,7 @@
 </g>
 <g class="returned" style="transform:translate(700px,288px)">
 <rect class="frame" width="300" height="264"/><path d="M0 24h300"/><text class="title" x="10" y="12">a imagem que volta</text>
-<g class="picture" style="transform:translateY(24px) scale(0.46875)">
+<g class="picture small" style="transform:translateY(24px) scale(0.46875)">
 <rect class="frame" width="640" height="512"/><path d="M0 32h640"/><path class="close" d="M12 11l10 10M22 11l-10 10"/><text class="title" x="36" y="16">deskgrip Fixture</text>
 <g class="label" data-key="Contagem"><rect class="box" x="40" y="48" width="160" height="20"/><text x="40" y="58" text-anchor="start">Contagem: 3</text></g>
 <g class="button" data-key="Somar"><rect class="box" x="210" y="44" width="80" height="28"/><text x="250" y="58" text-anchor="middle">Somar</text></g>
@@ -160,7 +160,7 @@
     <li>
       <h3>Compilar</h3>
       <p>Pede Rust. No Linux, também a <code>libxkbcommon-dev</code>.</p>
-      <div class="command"><pre tabindex="0"><code>git clone https://github.com/edsuuu/deskgrip
+      <div class="command"><pre tabindex="0"><code>git clone https://github.com/edsuuu/<wbr>deskgrip
 cd deskgrip
 cargo build --release --locked</code></pre><button type="button" data-copy hidden>Copiar</button></div>
     </li>
@@ -253,9 +253,7 @@ cargo build --release --locked</code></pre><button type="button" data-copy hidde
     </div>
     <figure>
       <figcaption>Cada chamada fica escrita num arquivo local. O texto digitado entra só como quantidade de caracteres. Três linhas da sessão acima:</figcaption>
-      <pre tabindex="0"><code><!-- registro -->{&quot;args&quot;:{&quot;target&quot;:&quot;text_field[name='Nome']&quot;,&quot;text&quot;:{&quot;chars&quot;:3}},&quot;chars&quot;:47,&quot;image&quot;:[640,512],&quot;ms&quot;:767,&quot;result&quot;:&quot;ok&quot;,&quot;time&quot;:&quot;2026-12-26T07:42:07.707Z&quot;,&quot;tool&quot;:&quot;type&quot;}
-{&quot;args&quot;:{&quot;for&quot;:&quot;text&quot;,&quot;text&quot;:&quot;Cheguei&quot;},&quot;chars&quot;:41,&quot;image&quot;:[640,512],&quot;ms&quot;:592,&quot;result&quot;:&quot;ok&quot;,&quot;time&quot;:&quot;2026-12-26T07:42:12.839Z&quot;,&quot;tool&quot;:&quot;wait&quot;}
-{&quot;args&quot;:{&quot;window&quot;:&quot;Fixture 2&quot;},&quot;chars&quot;:49,&quot;image&quot;:[300,232],&quot;ms&quot;:83,&quot;result&quot;:&quot;ok&quot;,&quot;time&quot;:&quot;2026-12-26T07:42:15.888Z&quot;,&quot;tool&quot;:&quot;screen&quot;}<!-- /registro --></code></pre>
+      <pre tabindex="0"><code><!-- registro --><span>{&quot;args&quot;:{&quot;target&quot;:&quot;text_field[name='Nome']&quot;,<wbr>&quot;text&quot;:{&quot;chars&quot;:3}},<wbr>&quot;chars&quot;:47,<wbr>&quot;image&quot;:[640,<wbr>512],<wbr>&quot;ms&quot;:767,<wbr>&quot;result&quot;:&quot;ok&quot;,<wbr>&quot;time&quot;:&quot;2026-12-26T07:42:07.707Z&quot;,<wbr>&quot;tool&quot;:&quot;type&quot;}</span><span>{&quot;args&quot;:{&quot;for&quot;:&quot;text&quot;,<wbr>&quot;text&quot;:&quot;Cheguei&quot;},<wbr>&quot;chars&quot;:41,<wbr>&quot;image&quot;:[640,<wbr>512],<wbr>&quot;ms&quot;:592,<wbr>&quot;result&quot;:&quot;ok&quot;,<wbr>&quot;time&quot;:&quot;2026-12-26T07:42:12.839Z&quot;,<wbr>&quot;tool&quot;:&quot;wait&quot;}</span><span>{&quot;args&quot;:{&quot;window&quot;:&quot;Fixture 2&quot;},<wbr>&quot;chars&quot;:49,<wbr>&quot;image&quot;:[300,<wbr>232],<wbr>&quot;ms&quot;:83,<wbr>&quot;result&quot;:&quot;ok&quot;,<wbr>&quot;time&quot;:&quot;2026-12-26T07:42:15.888Z&quot;,<wbr>&quot;tool&quot;:&quot;screen&quot;}</span><!-- /registro --></code></pre>
     </figure>
   </div>
 </section>

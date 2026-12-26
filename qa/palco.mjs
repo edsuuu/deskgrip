@@ -86,7 +86,7 @@ function stage() {
     `<g class="window main" style="transform:translate(${main.x}px,${main.y}px)">\n${inside}\n</g>`,
     `<g class="returned" style="transform:translate(${RETURNED.x}px,${RETURNED.y}px)">`,
     `<rect class="frame" width="300" height="${view + main.height * RETURNED.scale}"/><path d="M0 ${view}h300"/><text class="title" x="10" y="${view / 2}">a imagem que volta</text>`,
-    `<g class="picture" style="transform:translateY(${view}px) scale(${RETURNED.scale})">`,
+    `<g class="picture small" style="transform:translateY(${view}px) scale(${RETURNED.scale})">`,
     inside.replace(/<clipPath.*?<\/clipPath>/, ''),
     cursor(...tip),
     '</g></g>',
@@ -112,7 +112,7 @@ function list() {
 
 function log() {
   const lines = readFileSync(new URL('../site/data/registro.jsonl', import.meta.url), 'utf8').trim().split('\n');
-  return [3, 8, 11].map((index) => escape(lines[index])).join('\n');
+  return [3, 8, 11].map((index) => `<span>${escape(lines[index]).replaceAll(',', ',<wbr>')}</span>`).join('');
 }
 
 const page = readFileSync(PAGE, 'utf8');

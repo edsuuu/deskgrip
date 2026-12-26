@@ -54,7 +54,7 @@ h3 { font-size: 1.125rem; }
 p { max-width: 70ch; text-wrap: pretty; }
 code, pre, kbd, dt { font-family: var(--mono); }
 p code { font-size: .9375em; overflow-wrap: anywhere; }
-pre { font-size: .9375rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+pre { font-size: .875rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 ol { list-style: none; padding: 0; }
 section { scroll-margin-top: 1rem; }
 main > section + section { margin-top: clamp(4.5rem, 10vw, 9rem); }
@@ -80,8 +80,8 @@ button:active { transform: translateY(1px); }
 .top { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 1.5rem; padding-block: .5rem; }
 .top a { display: inline-flex; align-items: center; justify-content: center; min-width: 2.75rem; min-height: 2.75rem; text-decoration: none; }
 .top a:hover { text-decoration: underline; }
-.top .brand { gap: .5rem; font: 700 1.125rem/1 var(--title); }
-.top nav { grid-column: 1 / -1; grid-row: 2; display: flex; justify-content: space-between; }
+.top .brand { justify-self: start; gap: .5rem; font: 700 1.125rem/1 var(--title); }
+.top nav { grid-column: 1 / -1; grid-row: 2; display: flex; justify-content: space-between; font-size: .9375rem; }
 
 /* Palco */
 .scene { display: grid; grid-template-columns: minmax(0, 1fr); }
@@ -100,7 +100,7 @@ h1 { font-size: clamp(1.4375rem, 7.4vw, 2.75rem); font-weight: 800; margin-block
 .stage .check:not(.checked) .tick { display: none; }
 .stage .returned > .frame, .stage .returned > path { stroke: var(--line); }
 .stage .returned > .title { fill: var(--muted); font-weight: 400; }
-.stage .picture { font-size: 17px; }
+.stage .picture.small { font-size: 17px; }
 .stage .cursor use, .legend use { fill: var(--cursor); stroke: #fff; stroke-width: 1.5; stroke-linejoin: round; }
 .stage .cursor use { transform: scale(1.6); }
 #seta { fill: inherit; stroke: inherit; vector-effect: none; }
@@ -147,9 +147,9 @@ h1 { font-size: clamp(1.4375rem, 7.4vw, 2.75rem); font-weight: 800; margin-block
 .install li { counter-increment: step; display: grid; gap: .75rem; padding-block: 1.5rem; border-top: 1px solid var(--line); }
 .install h3::before { content: counter(step) ". "; }
 .command { position: relative; border: 1px solid var(--ink); }
-.command pre { padding: 1rem; }
+.command pre { padding: 1rem .875rem; }
 .command button { width: 100%; border: 0; border-top: 1px solid var(--ink); }
-.warning { max-width: none; padding: clamp(1.25rem, 3vw, 2.5rem); background: var(--ink); color: var(--stage); font-size: clamp(1.0625rem, 1.5vw, 1.375rem); }
+.warning { max-width: none; margin-top: 1rem; padding: clamp(1.25rem, 3vw, 2.5rem); background: var(--ink); color: var(--stage); font-size: clamp(1.0625rem, 1.5vw, 1.375rem); }
 .warning strong { display: block; margin-bottom: .5rem; font: 700 1.25em/1.2 var(--title); }
 
 /* Sistemas */
@@ -157,10 +157,10 @@ h1 { font-size: clamp(1.4375rem, 7.4vw, 2.75rem); font-weight: 800; margin-block
 .legend svg { width: 1.125rem; height: 1.5rem; margin-right: .5rem; vertical-align: -.35rem; }
 table, tbody, tr { display: block; }
 thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-tbody tr { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; padding-block: 1.5rem; border-bottom: 1px solid var(--line); }
-tbody th { grid-column: 1 / -1; text-align: left; font: 700 1.0625rem/1.25 var(--title); }
-tbody td { position: relative; padding: 0 0 0 1.75rem; line-height: 1.4; overflow-wrap: anywhere; }
-tbody td::before { content: attr(data-system); display: block; color: var(--muted); font-size: .9375rem; }
+tbody tr { display: grid; gap: .75rem; padding-block: 1.5rem; border-bottom: 1px solid var(--line); }
+tbody th { text-align: left; font: 700 1.0625rem/1.25 var(--title); }
+tbody td { position: relative; display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: .75rem; padding: 0 0 0 1.75rem; line-height: 1.4; overflow-wrap: anywhere; }
+tbody td::before { content: attr(data-system); color: var(--muted); }
 .proven::after { content: ""; position: absolute; left: 0; top: .125rem; width: 1.25rem; height: 1.5rem; background: url(cursor.svg) center / 1.75rem no-repeat; }
 
 /* Ferramentas */
@@ -190,6 +190,8 @@ kbd {
 .after p + p { margin-top: 1rem; }
 figure { min-width: 0; }
 .after pre { margin-top: 1rem; padding: 1rem; border: 1px solid var(--line); }
+.after pre span { display: block; }
+.after pre span + span { margin-top: .75rem; }
 
 /* Gravação */
 .reel { display: grid; gap: 1.5rem; margin-block: 2rem; }
@@ -206,11 +208,12 @@ footer a { display: inline-flex; align-items: center; min-height: 2.75rem; }
 
 @media (min-width: 45rem) {
   .top { grid-template-columns: 1fr auto auto; }
-  .top nav { grid-area: auto; gap: 1.5rem; }
+  .top nav { grid-area: auto; gap: 1.5rem; font-size: 1rem; }
   .stage { aspect-ratio: 1040 / 592; }
   .controls button { flex: none; min-width: 7rem; }
   .prints { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
-  .install li { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); column-gap: 3rem; }
+  pre { font-size: .9375rem; }
+  .install li { grid-template: auto 1fr / minmax(0, 2fr) minmax(0, 3fr); column-gap: 3rem; }
   .install .command { grid-column: 2; grid-row: 1 / span 2; align-self: start; }
   .install h3 + p { align-self: start; }
   .command { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
@@ -227,12 +230,12 @@ footer a { display: inline-flex; align-items: center; min-height: 2.75rem; }
   thead th { padding-left: 1.875rem; border-color: var(--ink); font: 700 1.0625rem/1.25 var(--title); }
   thead td { border-bottom: 1px solid var(--ink); }
   tbody th { width: 24%; }
-  tbody td { padding-left: 1.875rem; }
+  tbody td { display: table-cell; padding-left: 1.875rem; }
   tbody td::before { content: none; }
   .proven::after { top: 1.25rem; }
   .group { grid-template-columns: minmax(0, 1fr) minmax(0, 4fr); }
   .after { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 3rem; }
-  .reel { grid-template-columns: minmax(0, 50rem) minmax(16rem, 1fr); gap: 3rem; align-items: end; }
+  .reel { grid-template-columns: minmax(0, 50rem) minmax(16rem, 1fr); gap: 3rem; align-items: start; }
 }
 
 @media (min-width: 74rem) {
@@ -243,6 +246,10 @@ footer a { display: inline-flex; align-items: center; min-height: 2.75rem; }
   .scene .calls { grid-column: 2; grid-row: 1 / span 4; display: flex; flex-direction: column; min-height: 0; margin-top: .75rem; }
   .calls ol, .live .calls ol { flex: 1 1 0; height: 0; min-height: 0; overflow-y: auto; }
   .lead { font-size: 1.1875rem; }
+}
+/* Reduzida à metade, a letra da imagem que volta não se lê na tela pequena. */
+@media (max-width: 73.99rem) {
+  .stage .picture.small text { display: none; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
