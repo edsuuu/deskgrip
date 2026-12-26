@@ -359,3 +359,15 @@ Além das duas do CI com a sessão nova, em que só a gravação do Ubuntu ficou
 | Chamada cancelada também devolve a vista de antes | Quem cancela não lê a resposta. Sem isso, o lote cancelado deixaria no stdio os pixels da vista 1 lidos na vista 2 |
 | Pull request roda só o `check` e, quando mexe nela, a tela da página. Os três sistemas ficam para os envios à `main` e à `work/build` | Quem contribui recebe formatação, clippy e os testes simulados; a matriz ocupa mais três máquinas |
 | Todo `.md` fica fora do gatilho do CI, em qualquer pasta | `*.md` só valia na raiz, e mudar `qa/roteiro.md` compilava nos três sistemas |
+
+## 26/12/2026, o job do Wayland
+
+O job `wayland` nunca tinha passado. O motivo escrito na etapa 4 estava incompleto: não era limite do executor. Eram três causas, uma escondendo a outra.
+
+| Causa | Correção |
+|---|---|
+| A janela de teste só falava a posição dos controles, que o Wayland não informa. O teste esperava 30 s por uma linha que não vinha | Sem posição, ela escreve uma linha dizendo que abriu |
+| `tree` e `element` pediam uma captura ao portal só para saber o tamanho da tela | Com uma tela, o tamanho vem do compositor (`wl_output`), sem captura, sem pergunta e sem arquivo no disco. Com mais de uma, segue medido pela captura |
+| No Sway, janela que se publica sem nome na acessibilidade ficava sem título, e `window` não a achava. O X11 já completava o título | O título vem do `swaymsg -t get_tree`, pelo processo e pelo lugar da janela |
+
+`wayland-client` virou dependência direta, na versão que a `xa11y` e a `arboard` já traziam. Prova: execução [51991500214](https://github.com/edsuuu/deskgrip/actions/runs/51991500214), com os três sistemas e o `wayland` verdes. O portal de captura continua sem responder no executor, e captura, mouse e teclado no Wayland seguem não testados.

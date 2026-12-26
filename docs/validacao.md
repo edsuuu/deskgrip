@@ -53,7 +53,7 @@ Fora da tabela, o clique que abre a segunda janela, que pede 1000 ms de espera e
 
 ## O que falta provar
 
-- Wayland inteiro.
+- Wayland, fora ler a árvore e apertar um botão pelo nome no Sway, que passaram na execução [51991500214](https://github.com/edsuuu/deskgrip/actions/runs/51991500214). Ali o lugar dos controles saiu contado a partir da janela, e não da tela: `click` com `target` pode errar pela posição da janela.
 - Windows com escala diferente de 100%, tela Retina e mais de um monitor de verdade.
 - X11 com compositor, onde o cursor é a seta transparente.
 - Tela bloqueada, pedido de senha e permissão negada de verdade.

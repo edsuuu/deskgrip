@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, work/build, work/pontas]
+    branches: [main, work/build]
     # Os minutos do repositório são limitados: documento e página não compilam nada.
     paths-ignore: &documents
       - "docs/**"
