@@ -206,6 +206,27 @@ pub fn connect() -> Result<(x11rb::rust_connection::RustConnection, u32), Error>
     Ok((connection, root))
 }
 
+#[cfg(target_os = "linux")]
+pub fn property(
+    connection: &impl x11rb::connection::Connection,
+    window: u32,
+    name: &str,
+) -> Result<x11rb::protocol::xproto::GetPropertyReply, Error> {
+    use x11rb::protocol::xproto::{AtomEnum, ConnectionExt};
+
+    let atom = connection
+        .intern_atom(false, name.as_bytes())
+        .map_err(failed)?
+        .reply()
+        .map_err(failed)?
+        .atom;
+    connection
+        .get_property(false, window, atom, AtomEnum::ANY, 0, 1024)
+        .map_err(failed)?
+        .reply()
+        .map_err(failed)
+}
+
 /// Escala das coordenadas e da interface, pelo `Xft.dpi`. A `xa11y` só converte
 /// coordenada quando a escala é inteira, de 1 a 8, com folga de 0,05.
 #[cfg(target_os = "linux")]

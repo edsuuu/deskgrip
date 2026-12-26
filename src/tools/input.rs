@@ -111,15 +111,14 @@ pub fn type_text(ctx: &mut Ctx, args: &Args) -> Result<Output, Error> {
 
 pub fn key(ctx: &mut Ctx, args: &Args) -> Result<Output, Error> {
     let chord = keys::chord(text(args, "combo").unwrap_or_default())?;
+    keys::refuse_stop(&chord, &ctx.options.stop_key)?;
     let repeat = number(args, "repeat").map_or(1, |repeat| repeat as usize);
     for sent in 0..repeat {
         ctx.check_stop()
             .and_then(|()| ctx.desktop.key(&chord))
             .map_err(|error| partial(error, &format!("saíram {sent} de {repeat} vezes")))?;
     }
-    let mut names = chord.held;
-    names.push(chord.key);
-    Ok(format!("tecla {}, {repeat} vez(es)", names.join("+")).into())
+    Ok(format!("tecla {chord}, {repeat} vez(es)").into())
 }
 
 /// Quem lê o erro precisa saber o que já aconteceu, para não repetir.

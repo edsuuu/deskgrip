@@ -203,7 +203,8 @@ pub trait Desktop: Send {
     fn window(&mut self, id_or_title: &str, action: WindowAction) -> Result<(), Error>;
     fn apps(&mut self) -> Result<Vec<AppInfo>, Error>;
     fn open_app(&mut self, name_or_path: &str, args: &[String]) -> Result<AppInfo, Error>;
-    fn quit_app(&mut self, name: &str) -> Result<(), Error>;
+    /// Pede para sair; quem espera é a ferramenta.
+    fn quit_app(&mut self, app: &AppInfo) -> Result<(), Error>;
 
     fn clipboard_text(&mut self) -> Result<String, Error>;
     fn set_clipboard_text(&mut self, text: &str) -> Result<(), Error>;
@@ -236,6 +237,43 @@ pub fn find_window(windows: &[WindowInfo], wanted: &str) -> Result<usize, Error>
                     .iter()
                     .take(MAX_CANDIDATES)
                     .map(|index| format!("{} \"{}\"", windows[*index].id, windows[*index].title))
+                    .collect::<Vec<_>>()
+                    .join("; ")
+            ),
+        )),
+    }
+}
+
+/// A posição do aplicativo com este PID ou nome; sem igual, com este trecho no nome.
+pub fn find_app(apps: &[AppInfo], wanted: &str) -> Result<usize, Error> {
+    let lower = wanted.to_lowercase();
+    let matching = |test: &dyn Fn(&AppInfo) -> bool| -> Vec<usize> {
+        (0..apps.len())
+            .filter(|index| test(&apps[*index]))
+            .collect()
+    };
+    let mut found = matching(&|app| app.pid.to_string() == wanted);
+    if found.is_empty() {
+        found = matching(&|app| app.name.to_lowercase() == lower);
+    }
+    if found.is_empty() {
+        found = matching(&|app| app.name.to_lowercase().contains(&lower));
+    }
+    match found.as_slice() {
+        [] => Err(Error::new(
+            Code::NotFound,
+            format!("não achei o aplicativo `{wanted}` aberto"),
+        )),
+        [index] => Ok(*index),
+        several => Err(Error::new(
+            Code::Ambiguous,
+            format!(
+                "`{wanted}` serve a {} aplicativos: {}",
+                several.len(),
+                several
+                    .iter()
+                    .take(MAX_CANDIDATES)
+                    .map(|index| format!("{} ({})", apps[*index].name, apps[*index].pid))
                     .collect::<Vec<_>>()
                     .join("; ")
             ),

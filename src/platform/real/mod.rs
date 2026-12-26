@@ -14,7 +14,11 @@ mod input;
 mod monitors;
 mod session;
 mod tree;
+#[cfg(windows)]
+mod win32;
 mod windows;
+
+pub use session::is_composited;
 
 #[derive(Default)]
 pub struct RealDesktop {
@@ -31,6 +35,10 @@ pub struct RealDesktop {
         expect(dead_code, reason = "só o Wayland usa")
     )]
     wayland_area: Option<Rect>,
+    clipboard: Option<arboard::Clipboard>,
+    /// Onde cada janela estava antes de `maximize`, que no macOS é nosso.
+    #[cfg(target_os = "macos")]
+    before_maximize: std::collections::HashMap<String, Rect>,
 }
 
 impl RealDesktop {
@@ -122,28 +130,28 @@ impl Desktop for RealDesktop {
         windows::list()
     }
 
-    fn window(&mut self, _id_or_title: &str, _action: WindowAction) -> Result<(), Error> {
-        windows::act()
+    fn window(&mut self, id_or_title: &str, action: WindowAction) -> Result<(), Error> {
+        windows::act(self, id_or_title, action)
     }
 
     fn apps(&mut self) -> Result<Vec<AppInfo>, Error> {
         apps::list()
     }
 
-    fn open_app(&mut self, _name_or_path: &str, _args: &[String]) -> Result<AppInfo, Error> {
-        apps::open()
+    fn open_app(&mut self, name_or_path: &str, args: &[String]) -> Result<AppInfo, Error> {
+        apps::open(name_or_path, args)
     }
 
-    fn quit_app(&mut self, _name: &str) -> Result<(), Error> {
-        apps::quit()
+    fn quit_app(&mut self, app: &AppInfo) -> Result<(), Error> {
+        apps::quit(app)
     }
 
     fn clipboard_text(&mut self) -> Result<String, Error> {
-        clipboard::read()
+        clipboard::read(self)
     }
 
-    fn set_clipboard_text(&mut self, _text: &str) -> Result<(), Error> {
-        clipboard::write()
+    fn set_clipboard_text(&mut self, text: &str) -> Result<(), Error> {
+        clipboard::write(self, text)
     }
 }
 

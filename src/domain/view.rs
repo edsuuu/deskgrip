@@ -95,7 +95,8 @@ impl View {
         (left < right && top < bottom).then(|| Rect::new(left, top, right - left, bottom - top))
     }
 
-    fn scaled(&self, point: Point) -> (f64, f64) {
+    /// O ponto em pixels da vista, também fora dela.
+    pub fn scaled(&self, point: Point) -> (f64, f64) {
         (
             (point.x - self.area.x) * f64::from(self.width) / self.area.width,
             (point.y - self.area.y) * f64::from(self.height) / self.area.height,

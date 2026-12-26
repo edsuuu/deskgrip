@@ -34,7 +34,8 @@ const ROW: f64 = 24.0;
 const LATE: Duration = Duration::from_secs(1);
 const SLOW: Duration = Duration::from_millis(10);
 const DRIFT: f64 = 10.0;
-const SCENARIOS: [&str; 9] = [
+const SCENARIOS: [&str; 10] = [
+    "headless",
     "locked",
     "noperm",
     "prompt",
@@ -463,6 +464,8 @@ impl Desktop for FakeDesktop {
                 Os::Linux => (Os::Linux, Display::X11),
             }
         };
+        let headless = self.is("headless");
+        let display = if headless { Display::None } else { display };
         Session {
             os,
             display,
@@ -477,6 +480,13 @@ impl Desktop for FakeDesktop {
                 .iter()
                 .map(|tool| {
                     let partial = tool.name == "type" && self.is("uslayout");
+                    if headless && tool.name != "status" {
+                        return Capability {
+                            tool: tool.name,
+                            support: Support::Unavailable,
+                            note: "esta sessão não tem tela".to_owned(),
+                        };
+                    }
                     Capability {
                         tool: tool.name,
                         support: if partial {
@@ -496,6 +506,9 @@ impl Desktop for FakeDesktop {
     }
 
     fn monitors(&mut self) -> Result<Vec<Monitor>, Error> {
+        if self.is("headless") {
+            return Err(Error::new(Code::Unsupported, "esta sessão não tem tela"));
+        }
         let mut monitors = vec![Monitor {
             index: 0,
             name: "Simulado".to_owned(),
@@ -829,14 +842,8 @@ impl Desktop for FakeDesktop {
         Ok(app_info())
     }
 
-    fn quit_app(&mut self, name: &str) -> Result<(), Error> {
+    fn quit_app(&mut self, _app: &AppInfo) -> Result<(), Error> {
         self.input()?;
-        if name != APP || self.windows.is_empty() {
-            return Err(Error::new(
-                Code::NotFound,
-                format!("`{name}` não está aberto"),
-            ));
-        }
         self.windows.clear();
         Ok(())
     }

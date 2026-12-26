@@ -1,13 +1,15 @@
 use crate::dispatch::Ctx;
 use crate::error::Error;
+use crate::overlay;
 use crate::platform::{Desktop, Display, Os, Support};
-use crate::tools::{self, Output};
+use crate::tools::Output;
 
 pub fn status(ctx: &mut Ctx) -> Result<Output, Error> {
     let stopped = ctx.stop.is_set();
     let (mut text, _) = report(ctx.desktop.as_mut(), stopped);
     text.push_str(&format!(
-        "\nsó leitura: {}\nvista atual: {}",
+        "\n{}\nsó leitura: {}\nvista atual: {}",
+        overlay::report(),
         yes_or_no(ctx.options.read_only),
         ctx.describe_view()
             .unwrap_or_else(|error| error.to_string())
@@ -98,9 +100,6 @@ pub fn report(desktop: &mut dyn Desktop, stopped: bool) -> (String, bool) {
     }
     lines.push("ferramentas:".to_owned());
     lines.extend(session.capabilities.iter().map(|capability| {
-        if !tools::READY.contains(&capability.tool) {
-            return format!("  {}: ainda não existe nesta versão", capability.tool);
-        }
         let support = match capability.support {
             Support::Ok => "ok",
             Support::Partial => "parcial",

@@ -7,7 +7,9 @@ use xa11y::{App, AppExt, Element, HiddenReason, Locator};
 use super::windows::{self, Open};
 use super::{rect, translate};
 use crate::error::{Code, Error};
-use crate::platform::{ElementAction, Found, MAX_CANDIDATES, Scope, WindowInfo, find_window};
+#[cfg(not(windows))]
+use crate::platform::AppInfo;
+use crate::platform::{ElementAction, Found, Scope, find_app};
 
 /// Onde procurar: uma janela, ou o aplicativo inteiro.
 pub struct Place {
@@ -17,13 +19,7 @@ pub struct Place {
 
 pub fn resolve(scope: &Scope) -> Result<Place, Error> {
     if let Some(wanted) = &scope.window {
-        let mut open = windows::open()?;
-        if let Some(app) = &scope.app {
-            let app = app.to_lowercase();
-            open.retain(|window| window.info.app.to_lowercase().contains(&app));
-        }
-        let infos: Vec<WindowInfo> = open.iter().map(|window| window.info.clone()).collect();
-        let Open { app, element, .. } = open.swap_remove(find_window(&infos, wanted)?);
+        let Open { app, element, .. } = windows::find(scope.app.as_deref(), Some(wanted))?;
         return Ok(Place {
             app,
             window: Some(element),
@@ -31,21 +27,19 @@ pub fn resolve(scope: &Scope) -> Result<Place, Error> {
     }
     if let Some(name) = &scope.app {
         return Ok(Place {
-            app: Rc::new(find_app(name)?),
+            app: Rc::new(open_app(name)?),
             window: None,
         });
     }
     let app = match App::foreground(Duration::ZERO) {
         Ok(app) => app,
         Err(error) => {
-            return windows::open()?
-                .into_iter()
-                .find(|window| window.info.focused)
-                .map(|window| Place {
-                    app: window.app,
-                    window: Some(window.element),
-                })
-                .ok_or_else(|| translate(error));
+            let Open { app, element, .. } =
+                windows::find(None, None).map_err(|_| translate(error))?;
+            return Ok(Place {
+                app,
+                window: Some(element),
+            });
         }
     };
     let mut windows = app.windows().map_err(translate)?;
@@ -61,36 +55,25 @@ pub fn resolve(scope: &Scope) -> Result<Place, Error> {
     })
 }
 
-/// O aplicativo com este nome; sem igual, com este trecho no nome.
-fn find_app(wanted: &str) -> Result<App, Error> {
-    let wanted = wanted.to_lowercase();
+#[cfg(windows)]
+fn open_app(wanted: &str) -> Result<App, Error> {
+    let apps = super::apps::list()?;
+    let pid = apps[find_app(&apps, wanted)?].pid;
+    App::by_pid(pid, windows::ANSWER).map_err(translate)
+}
+
+#[cfg(not(windows))]
+fn open_app(wanted: &str) -> Result<App, Error> {
     let mut apps = App::list().map_err(translate)?;
-    if apps.iter().any(|app| app.name.to_lowercase() == wanted) {
-        apps.retain(|app| app.name.to_lowercase() == wanted);
-    } else {
-        apps.retain(|app| app.name.to_lowercase().contains(&wanted));
-    }
-    if apps.len() > 1 {
-        let names: Vec<&str> = apps
-            .iter()
-            .take(MAX_CANDIDATES)
-            .map(|app| app.name.as_str())
-            .collect();
-        return Err(Error::new(
-            Code::Ambiguous,
-            format!(
-                "`{wanted}` serve a {} aplicativos: {}",
-                apps.len(),
-                names.join(", ")
-            ),
-        ));
-    }
-    apps.pop().ok_or_else(|| {
-        Error::new(
-            Code::NotFound,
-            format!("não achei o aplicativo `{wanted}` aberto"),
-        )
-    })
+    let infos: Vec<AppInfo> = apps
+        .iter()
+        .map(|app| AppInfo {
+            name: app.name.clone(),
+            pid: app.pid.unwrap_or_default(),
+            foreground: false,
+        })
+        .collect();
+    Ok(apps.swap_remove(find_app(&infos, wanted)?))
 }
 
 pub fn find(scope: &Scope, selector: &str) -> Result<Vec<Element>, Error> {

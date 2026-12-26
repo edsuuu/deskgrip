@@ -13,7 +13,6 @@ pub enum Code {
     Ambiguous,
     Timeout,
     Platform,
-    NotImplemented,
 }
 
 impl Code {
@@ -30,7 +29,6 @@ impl Code {
             Self::Ambiguous => "ambiguous",
             Self::Timeout => "timeout",
             Self::Platform => "platform",
-            Self::NotImplemented => "not_implemented",
         }
     }
 }
@@ -51,13 +49,6 @@ impl Error {
 
     pub fn invalid(message: impl Into<String>) -> Self {
         Self::new(Code::InvalidArgument, message)
-    }
-
-    pub fn not_implemented(what: &str) -> Self {
-        Self::new(
-            Code::NotImplemented,
-            format!("{what} ainda não existe nesta versão"),
-        )
     }
 }
 

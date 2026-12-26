@@ -57,12 +57,6 @@ impl From<String> for Output {
     }
 }
 
-/// As que já funcionam; as outras respondem `not_implemented`.
-pub const READY: [&str; 12] = [
-    "status", "screen", "tree", "wait", "click", "move", "drag", "scroll", "type", "key",
-    "element", "batch",
-];
-
 pub static TOOLS: [Tool; 15] = [
     Tool {
         name: "status",
@@ -244,10 +238,11 @@ pub static TOOLS: [Tool; 15] = [
             json!({
                 "action": {"type": "string", "enum": ["list", "focus", "move", "resize", "minimize", "maximize", "restore", "close"]},
                 "window": window(),
-                "x": {"type": "number"},
-                "y": {"type": "number"},
-                "width": {"type": "number", "minimum": 1},
-                "height": {"type": "number", "minimum": 1}
+                "x": {"type": "number", "description": "Left edge for move, in pixels of the last image. May be outside it."},
+                "y": {"type": "number", "description": "Top edge for move, in pixels of the last image. May be outside it."},
+                "width": {"type": "number", "minimum": 1, "description": "For resize, in pixels of the last image."},
+                "height": {"type": "number", "minimum": 1, "description": "For resize, in pixels of the last image."},
+                "view": view()
             })
         },
     },
@@ -260,7 +255,7 @@ pub static TOOLS: [Tool; 15] = [
         properties: || {
             json!({
                 "action": {"type": "string", "enum": ["list", "open", "quit"]},
-                "name": {"type": "string", "description": "Application name or path."},
+                "name": {"type": "string", "description": "Application name or path. For quit, the name or pid from list."},
                 "args": {"type": "array", "maxItems": 64, "items": {"type": "string"}}
             })
         },
@@ -365,7 +360,11 @@ pub fn run(ctx: &mut Ctx, tool: &Tool, args: &Args) -> Result<Output, Error> {
         "key" => input::key(ctx, args),
         "tree" => a11y::tree(ctx, args),
         "element" => a11y::element(ctx, args),
-        _ => desktop::later(tool.name),
+        "windows" => desktop::windows(ctx, args),
+        "apps" => desktop::apps(ctx, args),
+        "clipboard" => desktop::clipboard(ctx, args),
+        // O lote é do `dispatch`, e a tabela não tem outra.
+        _ => Err(Error::invalid(format!("`{}` não roda aqui", tool.name))),
     }
 }
 
@@ -431,6 +430,19 @@ impl Tool {
             "element" if text(args, "action") == Some("set_value") => {
                 check_companion(args, "action", "set_value", "value")
             }
+            "windows" => match text(args, "action") {
+                Some("move") => check_companions(args, "move", &["window", "x", "y"]),
+                Some("resize") => check_companions(args, "resize", &["window", "width", "height"]),
+                Some(action) if action != "list" => check_companions(args, action, &["window"]),
+                _ => Ok(()),
+            },
+            "apps" => match text(args, "action") {
+                Some(action @ ("open" | "quit")) => check_companions(args, action, &["name"]),
+                _ => Ok(()),
+            },
+            "clipboard" if text(args, "action") == Some("set") => {
+                check_companions(args, "set", &["text"])
+            }
             _ => Ok(()),
         }
     }
@@ -443,6 +455,7 @@ impl Tool {
                 .into_iter()
                 .any(|end| object(args, end).contains_key("x")),
             "screen" => args.contains_key("region"),
+            "windows" => ["x", "width"].iter().any(|name| args.contains_key(*name)),
             "batch" => list(args, "actions").iter().any(|step| {
                 let step = step.as_object().unwrap_or(empty());
                 find(text(step, "tool").unwrap_or_default())
@@ -475,6 +488,12 @@ fn check_source(args: &Args) -> Result<(), Error> {
         return Err(Error::invalid("use só um: monitor, window ou region"));
     }
     Ok(())
+}
+
+fn check_companions(args: &Args, action: &str, needed: &[&str]) -> Result<(), Error> {
+    needed
+        .iter()
+        .try_for_each(|needed| check_companion(args, "action", action, needed))
 }
 
 fn check_companion(args: &Args, name: &str, value: &str, needed: &str) -> Result<(), Error> {
@@ -618,6 +637,14 @@ mod tests {
                 json!({"from": {"x": 1, "y": 2}, "to": {"target": "slider"}}),
             ),
             ("windows", json!({"action": "list"})),
+            (
+                "windows",
+                json!({"action": "move", "window": "a", "x": -20, "y": 0, "view": 1}),
+            ),
+            (
+                "apps",
+                json!({"action": "open", "name": "a", "args": ["b"]}),
+            ),
             ("wait", json!({"for": "gone", "target": "button"})),
             (
                 "element",
@@ -656,6 +683,14 @@ mod tests {
                 "element",
                 json!({"target": "slider", "action": "set_value"}),
             ),
+            ("windows", json!({"action": "focus"})),
+            ("windows", json!({"action": "move", "window": "a", "x": 1})),
+            (
+                "windows",
+                json!({"action": "resize", "window": "a", "x": 1, "y": 1}),
+            ),
+            ("apps", json!({"action": "quit"})),
+            ("clipboard", json!({"action": "set"})),
             ("batch", json!({"actions": []})),
             (
                 "batch",
