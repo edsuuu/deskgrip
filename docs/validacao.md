@@ -4,7 +4,7 @@ Os 26 critérios de `docs/objetivo.md`, com o que foi executado. Medido em 26/12
 
 **Estados.** *Passou*: provado como o critério pede. *Passou só no simulado*: o executável de verdade, com cliente MCP de verdade, contra o desktop simulado. *Não testado*: falta execução na máquina que o critério pede.
 
-**A execução que vale** é a [51913383338](https://github.com/edsuuu/deskgrip/actions/runs/51913383338), do commit `4f4f7f0`: `check`, os três jobs `real` (macOS 26, Windows, Ubuntu 24.04 com X11) e `evidencia` verdes; `wayland`, que só tenta, vermelho. O artefato `evidencia` dela traz, por sistema, as 12 imagens que o deskgrip devolveu, o vídeo, a `sessao.json`, a captura com o cursor na tela e o executável. As anteriores estão em `docs/decisoes.md`.
+**A execução que vale** é a [51917566418](https://github.com/edsuuu/deskgrip/actions/runs/51917566418), do commit `5d2d1a5`: `check`, os três jobs `real` (macOS 26, Windows, Ubuntu 24.04 com X11) e `evidencia` verdes; `wayland`, que só tenta, vermelho. Os commits seguintes mexeram só na página e em documento. O artefato `evidencia` traz, por sistema, as imagens que o deskgrip devolveu (13 no macOS e no Windows, 9 no Ubuntu), o vídeo, a `sessao.json`, o registro local, a captura com o cursor na tela e o executável. As execuções anteriores estão em `docs/decisoes.md`.
 
 **Comandos.** *simulado* é `cargo test -p deskgrip --no-default-features`: 102 testes, todos verdes. *real* é `cargo test --workspace --release --test 'real_*' -- --ignored --test-threads=1`, com `DESKGRIP_E2E=1`, só no Actions: 20 testes no macOS, 20 no Windows e 19 no Ubuntu, todos verdes.
 
@@ -24,7 +24,7 @@ Os 26 critérios de `docs/objetivo.md`, com o que foi executado. Medido em 26/12
 | 12 | Aplicativos | Passou no macOS, no Windows e no X11 | `real_desktop` abre a janela de teste pelo caminho, lista e encerra. Pelo nome: TextEdit e Bloco de Notas |
 | 13 | Área de transferência | Passou no macOS, no Windows e no X11 | Outro processo lê `olá, mundo ✓ 日本 😀` |
 | 14 | Esperar | Passou | `real_screen`: o rótulo só aparece depois de 1 s, e `timeout` volta no prazo |
-| 15 | Lote e ordem | Passou | O lote de quatro ações da sessão gravada volta com uma imagem, e o contador chega a 3 nos três. `fake_input`: 50 pares de `click` e `type` enviados sem esperar chegam na ordem |
+| 15 | Lote e ordem | Passou | O lote da sessão gravada volta com uma imagem, e o contador chega a 3 nos três. `fake_input`: 50 pares de `click` e `type` enviados sem esperar chegam na ordem |
 | 16 | Sem trava inventada | Passou no simulado, que é a prova pedida | `fake_all`: as 15 funcionam sem opção; com `--read-only`, todas as que agem voltam `read_only` |
 | 17 | Limite do sistema dito com clareza | Passou só no simulado | `fake_all`: as 15 contra tela bloqueada, sem permissão, pedido de senha e sessão sem tela; nenhuma devolve sucesso e nada chega à janela |
 | 18 | Tecla de emergência | Passou no macOS, no Windows e no X11 | `real_overlay`: a tecla para, e apertada de novo continua parada. `fake_input`: `type`, `drag` e `key` param em até 200 ms |
@@ -35,19 +35,19 @@ Os 26 critérios de `docs/objetivo.md`, com o que foi executado. Medido em 26/12
 | 23 | O que cada sistema permite | Passou | Leitura: a tabela do README só diz "provada" onde o job desta execução é verde |
 | 24 | Não deixa sobra | Passou | O passo "Nenhum processo sobrou" é verde nos três, depois da suíte, do Inspector e da gravação |
 | 25 | Tempo | Passou | Ver abaixo |
-| 26 | Página e repositório | Não testado | É a etapa seguinte |
+| 26 | Página e repositório | Passou; a publicação não foi testada | `node qa/site.mjs` na execução [51921067323](https://github.com/edsuuu/deskgrip/actions/runs/51921067323): verde em Chromium, Firefox e WebKit, nas seis larguras, claro e escuro, sem JavaScript e com movimento reduzido. Fotos em `docs/evidencias/design/`. Licença, `NOTICE`, guia de contribuição, conduta, segurança e modelos de issue e de PR estão no repositório. `pages.yml` só foi validado como YAML |
 
 ## Tempo
 
 Da `sessao.json` de cada sistema, medido pelo cliente: do pedido à resposta com a imagem, na janela de teste. Dentro do `click` estão os 300 ms de espera antes da imagem.
 
-| Sistema | `click`, seis chamadas (limite 1500 ms) | `tree`, uma chamada (limite 500 ms) |
+| Sistema | `click` (limite 1500 ms) | `tree`, duas chamadas (limite 500 ms) |
 |---|---|---|
-| macOS 26 | 672 a 928 ms | 61 ms |
-| Windows | 467 a 538 ms | 422 ms |
-| Ubuntu 24.04, X11 | 320 a 444 ms | 21 ms |
+| macOS 26 | 623 a 1002 ms, quatro chamadas | 25 e 40 ms |
+| Windows | 460 a 661 ms, quatro chamadas | 40 e 312 ms |
+| Ubuntu 24.04, X11 | 358 a 443 ms, três chamadas | 21 e 23 ms |
 
-No Windows a `tree` medida é a primeira do servidor e passa perto do limite: nas duas execuções anteriores deu 390 e 405 ms.
+Fora da tabela, o clique que abre a segunda janela, que pede 1000 ms de espera em vez de 300: 2132 ms no macOS e 1268 ms no Windows. No Windows a primeira `tree` do servidor é a mais lenta: em execuções anteriores deu de 390 a 422 ms.
 
 ## O que falta provar
 
@@ -55,3 +55,14 @@ No Windows a `tree` medida é a primeira do servidor e passa perto do limite: na
 - Windows com escala diferente de 100%, tela Retina e mais de um monitor de verdade.
 - X11 com compositor, onde o cursor é a seta transparente.
 - Tela bloqueada, pedido de senha e permissão negada de verdade.
+- Recuperação de um servidor encerrado à força no meio de um arrasto: o botão pode ficar preso.
+- `claude mcp add` seguido de uma conversa de verdade no Claude Code: o registro foi aceito, a conexão não foi conferida por ele.
+- A publicação da página: `pages.yml` só roda na `main` e nunca rodou.
+
+## O que depende do dono
+
+- Liberar Gravação de Tela e Acessibilidade para o deskgrip num Mac de uso, para provar fora do executor do Actions.
+- Assinar os executáveis. Sem isso, o Gatekeeper e o SmartScreen avisam.
+- Conferir num Windows a 150% de escala que o clique cai no lugar.
+- Ligar o GitHub Pages no repositório antes do primeiro envio à `main`.
+- Criar os rótulos `defeito` e `ideia`, que os modelos de issue usam.

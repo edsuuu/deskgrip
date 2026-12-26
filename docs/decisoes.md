@@ -316,3 +316,34 @@ Fechar isso pede uma máquina com Wayland e alguém na frente, ou que `tree` fun
 Ao experimentar o Inspector no Mac de desenvolvimento, com `DESKGRIP_PLATFORM=fake` definido no terminal, o servidor abriu o desktop real: o Inspector não repassa o ambiente ao processo que inicia. Uma chamada de `click` chegou ao servidor. A tela estava bloqueada e ela voltou `locked`, antes de qualquer entrada: o registro local tem só essa linha, nada foi clicado, capturado nem pedido ao sistema. A pasta de estado criada por ela foi apagada.
 
 O que mudou: `qa/inspector.sh` leva a variável com `-e` e para se ninguém disser em qual desktop está, e o README ensina a pôr a variável na configuração do cliente, porque quem registra o simulado cairia no mesmo engano. Que o próprio `deskgrip` avise na primeira resposta quando o desktop é o real mudaria o contrato e fica para o dono decidir.
+
+## 26/12/2026, etapa 5: página, licença, comunidade e QA
+
+### Escolhas desta etapa
+
+| Decisão | Por quê |
+|---|---|
+| A sessão gravada mudou: abre a segunda janela, leva-a para o lado, clica nela por pixel e volta | O pedido é um cursor andando entre janelas, e a sessão anterior só tinha uma. Assim o palco repete o que aconteceu, sem inventar passo |
+| A página usa a sessão do macOS da execução 51916477148 | É a primeira completa com as duas janelas. A 51917566418 repete a mesma tarefa e é a que vale para a validação |
+| As três janelas do palco são a de teste, a segunda dela e "a imagem que volta" | As duas primeiras são reais; a terceira mostra o que o modelo recebe, que é a ideia do projeto |
+| O palco é desenhado por `qa/palco.mjs` a partir da árvore gravada, e o Actions cobra que a página e a sessão batam | Desenho à mão sairia do lugar na primeira gravação nova |
+| Título abaixo de 56 px, e não os 112 px do plano | Com o título do plano, o palco saía da primeira dobra. O produto é o maior elemento |
+| A cena roda uma vez, para quando a pessoa mexe ou o palco sai da tela, e nunca rola a página | Movimento que não para distrai de ler |
+| Abaixo de 700 px de palco, o desenho não encolhe: a câmera segue o cursor | Encolhido a 320 px, nenhum rótulo se lia |
+| Sem botão de tema: segue o do sistema | Ninguém pediu, e o sistema já responde |
+| Playwright e axe só no Actions, com versão presa no fluxo e sem `package.json` | A página não tem dependência nem compilação |
+| Marca de provado na matriz só no macOS, no Windows e no X11 | É o que o README diz, e o Wayland nunca passou |
+| Fontes do pacote `@fontsource-variable`, só o recorte latino, com a licença ao lado | Sem pedido a outro servidor |
+
+### O que apareceu no caminho
+
+| Falha | Causa | O que foi feito |
+|---|---|---|
+| A segunda janela de teste saía meio preta na imagem | Ela só pintava onde havia texto | `fixture` pinta a área toda |
+| A gravação falhava no Ubuntu com `not_found` para a segunda janela | A `eframe` só publica a janela principal na acessibilidade do Linux, e `windows` lista o que está publicado ali | No Linux a tarefa pula os quatro passos da segunda janela, e o limite entrou no README. Completar a lista pelo X11 muda `windows` e fica para decidir |
+| O vídeo perdia 2 dos 13 quadros | O filtro de taxa descarta quadro quando o tamanho da imagem muda | A taxa virou opção de saída. São 325 quadros, e as 13 imagens aparecem |
+| O primeiro teste da página ficou parado 10 minutos no Firefox | Sem JavaScript, ele nunca responde à espera das fontes | O teste não espera fonte nesse caso, e o passo tem prazo de 12 minutos |
+
+### Execuções da página
+
+Além das duas do CI com a sessão nova, em que só a gravação do Ubuntu ficou vermelha (51915305336 e 51916477148), a página levou cinco envios: 51917566449 (parada), 51918948415 (verde; as fotos mostraram o topo e a matriz fora do lugar), 51919507624 (verde; uma legenda cortada a 375 px), 51920284141 (verde; a matriz partia palavra a 1024 px) e 51921067323, que vale.
