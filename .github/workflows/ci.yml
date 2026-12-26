@@ -3,8 +3,18 @@ name: CI
 on:
   push:
     branches: [work/build]
-    # Os minutos do repositório são limitados: só documento não compila nada.
-    paths-ignore: ["docs/**", "*.md"]
+    # Os minutos do repositório são limitados: documento e página não compilam nada.
+    paths-ignore:
+      - "docs/**"
+      - "*.md"
+      - "site/**"
+      - "qa/site.mjs"
+      - "LICENSE"
+      - "NOTICE"
+      - ".github/ISSUE_TEMPLATE/**"
+      - ".github/PULL_REQUEST_TEMPLATE.md"
+      - ".github/workflows/pages.yml"
+      - ".github/workflows/site.yml"
 
 permissions:
   contents: read
@@ -148,6 +158,7 @@ jobs:
           path: evidencia
 
   # O vídeo sai das imagens que o deskgrip devolveu em cada sistema, uma por segundo.
+  # A segunda janela é menor: a moldura deixa todos os quadros do mesmo tamanho.
   evidencia:
     needs: real
     if: ${{ !cancelled() }}
@@ -162,7 +173,7 @@ jobs:
       - run: |
           for folder in evidencia/sessao-*; do
             ffmpeg -v error -framerate 1 -i "$folder/%02d.jpg" \
-              -vf "crop=trunc(iw/2)*2:trunc(ih/2)*2,fps=25,format=yuv420p" "$folder/demo.mp4"
+              -vf "pad=648:520:(ow-iw)/2:(oh-ih)/2,format=yuv420p" -r 25 "$folder/demo.mp4"
             ls -l "$folder"
           done
       - uses: actions/upload-artifact@v7

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Roda examples/run contra a janela de teste e guarda as imagens que o próprio
-# deskgrip devolveu, com a sessão. Move o ponteiro e digita: só em máquina de teste.
+# deskgrip devolveu, a sessão e o registro. Move o ponteiro e digita: só em máquina de teste.
 #
 #   cargo build --workspace --release --bins --examples
 #   DESKGRIP_E2E=1 bash qa/gravar.sh target/release evidencia
@@ -24,5 +24,5 @@ for _ in $(seq 60); do
 done
 # O gerenciador de janelas ainda põe a moldura depois do primeiro quadro.
 sleep 2
-"$bin/examples/run" examples/tarefa.json "$folder"
+DESKGRIP_HOME=$folder/estado "$bin/examples/run" examples/tarefa.json "$folder"
 grep -v "fixture: rect" "$events"
