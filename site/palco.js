@@ -7,7 +7,7 @@ const REST = 900;
 const BETWEEN = 260;
 const KEYSTROKE = 90;
 const EASE = 'cubic-bezier(.2,.8,.2,1)';
-const RETURNED = { width: 300, bar: 24 };
+const RETURNED = { width: 300, top: 288, bar: 24 };
 const OPENED_AT = { x: 760, y: 120 };
 
 const numbers = (text, pattern) => (text.match(pattern) ?? []).slice(1).map(Number);
@@ -112,7 +112,10 @@ class Stage {
     const height = (width * clientHeight) / clientWidth;
     const within = (value, size, limit) => Math.max(0, Math.min(limit - size, value - size / 2));
     const x = width < WIDE ? within(this.point.x, width, WIDE) : 0;
-    const y = width < WIDE ? within(this.point.y, height, 592) : 0;
+    const top = width < WIDE ? within(this.point.y, height, 592) : 0;
+    const captionEnd = RETURNED.top + RETURNED.bar;
+    const cutsCaption = top + height > RETURNED.top && top + height < captionEnd;
+    const y = cutsCaption ? captionEnd - height : top;
     this.stage.setAttribute('viewBox', `0 0 ${width} ${height}`);
     this.camera.style.transform = `translate(${-x}px,${-y}px)`;
   }

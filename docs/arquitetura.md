@@ -437,9 +437,9 @@ Janela "deskgrip Fixture", 640 × 480 pontos, sempre na posição 40,40, tema cl
 
 Pedido do dono: uma tela com o cursor do agente andando entre janelas e as chamadas MCP ao lado, em sincronia; preto, branco e magenta de cursor.
 
-**Ideia única.** A página é um palco: um desktop desenhado a traço branco sobre preto, três janelas, e um cursor magenta que executa uma tarefa de verdade. Na coluna ao lado correm as chamadas MCP dessa tarefa, em fonte mono; a linha ativa acende em magenta no mesmo instante em que o cursor age. Clicar numa chamada leva o cursor até aquele passo. **Magenta só aparece onde o agente está agindo**: cursor, rastro do clique, chamada ativa e foco do teclado. Nenhum botão, título ou enfeite é magenta. Se trocar o nome, a página não serve a outro projeto.
+**Ideia única.** A página é um palco: um desktop desenhado a traço branco sobre preto, três janelas (a de teste, a segunda dela e a imagem que volta ao modelo), e um cursor magenta que executa uma tarefa de verdade. Na coluna ao lado correm as chamadas MCP dessa tarefa, em fonte mono; a linha ativa acende em magenta no mesmo instante em que o cursor age. Clicar numa chamada leva o cursor até aquele passo. **Magenta só aparece onde o agente está agindo**: cursor, rastro do clique, chamada ativa e foco do teclado. Nenhum botão, título ou enfeite é magenta. Se trocar o nome, a página não serve a outro projeto.
 
-**Dados reais.** As chamadas da coluna vêm de `site/data/sessao.json`, gerado de uma sessão executada (primeiro contra o desktop simulado; a tarefa 9 troca pela sessão gravada na janela de teste). Nada de chamada inventada.
+**Dados reais.** As chamadas da coluna vêm de `site/data/sessao.json`, gravada no macOS do Actions, na janela de teste. `qa/palco.mjs` escreve em `site/index.html` o desenho do palco, a lista e as três linhas do registro, a partir dela; `qa/palco.mjs --conferir` falha se a página e a sessão se separarem. Nada de chamada inventada.
 
 **Primeira dobra.** Palco à esquerda (dois terços), chamadas à direita, título por cima do canto do palco. Em 375 px: palco em cima, chamadas embaixo em faixa de três linhas que acompanha o passo.
 
@@ -459,13 +459,13 @@ Pedido do dono: uma tela com o cursor do agente andando entre janelas e as chama
 
 Contrastes calculados pela fórmula da WCAG 2.1. Espaço em múltiplos de 4: 4, 8, 12, 16, 24, 32, 48, 72, 112. Traço de 1 px. Cantos retos nas janelas do palco; 2 px nas teclas.
 
-**Tipografia.** Títulos em Unbounded (OFL 1.1), peso 700 a 900, `clamp(2.75rem, 8vw, 7rem)`, entrelinha 0,95. Chamadas, código e rótulos em Geist Mono (OFL 1.1), 0,8125 a 0,9375 rem. Texto corrido na fonte do sistema, 1 rem com entrelinha 1,6. Os WOFF2 vêm dos pacotes `@fontsource-variable/unbounded` e `@fontsource-variable/geist-mono`, do registro do npm, com versão presa, e ficam em `site/fonts/` com o arquivo da licença. Nenhuma das duas é usada por outro projeto do programa (conferido nos `docs/` dos irmãos).
+**Tipografia.** Títulos em Unbounded (OFL 1.1), em peso alto e abaixo de 56 px, para o palco ser o maior elemento da dobra. Chamadas, código e rótulos em Geist Mono (OFL 1.1), 0,8125 a 0,9375 rem. Texto corrido na fonte do sistema, 1 rem com entrelinha 1,6. Os WOFF2 vêm dos pacotes `@fontsource-variable/unbounded` e `@fontsource-variable/geist-mono`, do registro do npm, com versão presa, e ficam em `site/fonts/` com o arquivo da licença. Nenhuma das duas é usada por outro projeto do programa (conferido nos `docs/` dos irmãos).
 
 **Cursor.** Uma seta só, definida em `domain/cursor.rs` como polígono numa caixa de 24 × 24: `(0,0) (0,17) (4.6,13.1) (7.8,20.4) (10.6,19.2) (7.5,12) (13.2,12)`. Preenchimento `#FF2BD6`, contorno branco de 1,5. É a mesma na janela do cursor, no desenho da imagem, no SVG da página e no ícone do site.
 
 **Movimento.** Viagem do cursor em 420 ms, `cubic-bezier(.2,.8,.2,1)`; pulso do clique em 160 ms; a chamada acende junto. Com `prefers-reduced-motion`, o palco mostra o estado final e os passos viram lista numerada. Sem JavaScript, o palco é um SVG parado e as chamadas são uma lista legível. JavaScript próprio, sem biblioteca.
 
-**Conferência.** 375, 768 e 1440 px, claro e escuro, guardados em `docs/evidencias/design/`. Foco visível por teclado em todo controle; o palco tem botões de pausar e de passo.
+**Conferência.** 320, 375, 768, 1024, 1440 e 1920 px, claro e escuro, em Chromium, Firefox e WebKit, no Actions (`qa/site.mjs`); a seleção das fotos fica em `docs/evidencias/design/`. Foco visível por teclado em todo controle; o palco tem botões de pausar e de passo.
 
 ## Protótipo
 
