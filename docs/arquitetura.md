@@ -269,13 +269,13 @@ Entrada longa: `type` corta o texto em pedaços de até 20 caracteres (8 no Wind
 
 Os esquemas e os limites de `tree` tomam como referência o servidor MCP da própria `xa11y` (`xa11y-0.17.0/src/mcp/tools.rs`, MIT): ele já resolveu nomes de argumento e cortes da árvore para os mesmos modelos.
 
-`overlay.rs` expõe `available()` e `click_through()`. `click_through()` devolve `true` só no sistema em que o `real_overlay` já provou o clique passante: é uma constante por sistema, que nasce `false` nos três, e `DESKGRIP_OVERLAY_TRUST=1` força `true` para o próprio teste. Com `false`, `dispatch.rs` chama `overlay::hide` antes do clique ou do arrasto, que só volta quando a janela saiu, e `overlay::show` depois. `Ctx::check_stop()` devolve `stopped` se a parada estiver ativa; é o que as ferramentas chamam entre pedaços, passos e voltas.
+O clique atravessa a janela do cursor nos três sistemas, provado por `real_overlay` com outro processo clicando nela; por isso ela fica no lugar durante o clique. `Ctx::check_stop()` devolve `stopped` se a parada estiver ativa; é o que as ferramentas chamam entre pedaços, passos e voltas.
 
 ### Linha de comando e ambiente
 
 `deskgrip [serve] [--http 127.0.0.1:PORTA] [--read-only] [--no-overlay] [--stop-key COMBO] [--max-edge N] [--settle-ms N] [--cursor-ms N] [--log-text]`, e `doctor`, `stop`, `resume`, `key`, `--version`. Argumentos lidos à mão, sem biblioteca. Sem arquivo de configuração: o cliente MCP já guarda a linha de comando.
 
-Ambiente: `DESKGRIP_HOME` (pasta de estado), `DESKGRIP_KEY` (chave do HTTP), `DESKGRIP_PLATFORM=fake` (desktop simulado), `DESKGRIP_OVERLAY_TRUST=1` (só para o teste do clique passante), `DESKGRIP_OVERLAY_SHOT` (grava em PNG o primeiro quadro da janela do cursor e sai). `DESKGRIP_FAKE` liga cenários do simulado, separados por vírgula:
+Ambiente: `DESKGRIP_HOME` (pasta de estado), `DESKGRIP_KEY` (chave do HTTP), `DESKGRIP_PLATFORM=fake` (desktop simulado), `DESKGRIP_OVERLAY_SHOT` (grava em PNG o primeiro quadro da janela do cursor e sai). `DESKGRIP_FAKE` liga cenários do simulado, separados por vírgula:
 
 | Cenário | O que simula |
 |---|---|
@@ -293,7 +293,7 @@ Pasta de estado: `~/Library/Application Support/deskgrip` no macOS, `%LOCALAPPDA
 - **Thread principal**: com o recurso `overlay` ligado e sessão com janela, roda o laço do `eframe` (no macOS ele só pode morar ali). Sem isso, só espera o servidor terminar.
 - **Tokio** em `current_thread`, numa thread própria: a `rmcp`, no stdio ou no HTTP. Com uma thread só no protocolo, as tarefas que a `rmcp` cria por pedido começam na ordem em que os pedidos foram lidos.
 - **Desktop**: uma thread do sistema, dona do `Dispatcher`, lê uma fila `mpsc`. `call_tool` põe o pedido na fila na primeira linha, antes de qualquer `await`, e espera a resposta por um canal de uso único. Sem `Mutex` e sem `spawn_blocking`: a fila dá exclusão e ordem, e nenhuma chamada ao sistema roda na thread do Tokio.
-- **Entre elas**: `overlay.rs` guarda num `Mutex` o lugar pedido e o lugar em que a janela está. A thread do desktop pede com `move_to`, `hide` e `show` e, antes de clicar ou capturar, espera com `rest` a janela parar. A tecla de emergência chama `stop::trigger` direto, sem passar pela fila, senão ela esperaria a ação que quer parar. Entrada padrão fechada encerra o processo e fecha a janela do cursor.
+- **Entre elas**: `overlay.rs` guarda num `Mutex` o lugar pedido e o lugar em que a janela está. A thread do desktop pede com `move_to`, `hide` e `show` e, antes de capturar, espera com `rest` a janela parar. A tecla de emergência chama `stop::trigger` direto, sem passar pela fila, senão ela esperaria a ação que quer parar. Entrada padrão fechada encerra o processo e fecha a janela do cursor.
 
 ## Decisões
 
@@ -331,7 +331,7 @@ Cada linha: o que foi escolhido, o que ficou de fora e por quê.
 | Licença | Apache-2.0 | MIT | Regra do programa para ferramentas |
 | Instalação | Pela fonte ou pelo artefato do CI | Homebrew, winget, npm | Publicar em registro e assinar dependem do dono |
 
-Dependências diretas, declaradas pela tarefa 1 com versão exata: `rmcp =3.17.0` (`server`, `transport-io`, `transport-streamable-http-server`, sem os recursos padrão), `tokio =1.55.0` (`rt`, sem `rt-multi-thread`), `axum =0.8.9`, `serde =1.0.230`, `serde_json =1.0.157`, `xa11y =0.17.0` (sem `cli`, o que deixa de fora o servidor MCP dela), `arboard =3.7.0` (`wayland-data-control`), `image =0.25.10` (só `png` e `jpeg`), `base64 =0.23.1`, `unicode-segmentation =1.14.0` (já vem na árvore pelo `egui`; a tarefa 1 confere a versão no registro), `getrandom` (a versão já presente na árvore). Do recurso `overlay` no macOS e no Windows: `winit =0.30.13`, a que o `eframe` já usa. Opcionais do recurso `overlay`: `eframe =0.38.1` e `egui =0.38.1` (`accesskit`, `wgpu`, `x11`, `wayland`), `global-hotkey =0.11.0`. Por sistema: `objc2-app-kit =0.3.2`, `objc2-core-graphics =0.3.2` e `objc2-core-foundation =0.3.2`; `windows =0.101.0`; `x11rb =0.14.0` (`xtest`, `randr`). Só em teste: `rmcp` com `client` e `transport-child-process`. Sem `clap`, `chrono`, `anyhow`, `thiserror`, `tracing`.
+Dependências diretas, declaradas pela tarefa 1 com versão exata: `rmcp =3.17.0` (`server`, `transport-io`, `transport-streamable-http-server`, sem os recursos padrão), `tokio =1.55.0` (`rt`, sem `rt-multi-thread`), `axum =0.8.9`, `serde =1.0.230`, `serde_json =1.0.157`, `xa11y =0.17.0` (sem `cli`, o que deixa de fora o servidor MCP dela), `arboard =3.7.0` (`wayland-data-control`), `image =0.25.10` (só `png` e `jpeg`), `base64 =0.23.1`, `unicode-segmentation =1.14.0` (já vem na árvore pelo `egui`; a tarefa 1 confere a versão no registro), `getrandom` (a versão já presente na árvore). Do recurso `overlay` no macOS e no Windows: `winit =0.30.13`, a que o `eframe` já usa. Opcionais do recurso `overlay`: `eframe =0.38.1` e `egui =0.38.1` (`accesskit`, `wgpu`, `x11`, `wayland`), `global-hotkey =0.11.0`. Por sistema: `objc2 =0.6.5` e `objc2-app-kit =0.3.2`, `objc2-core-graphics =0.3.2` e `objc2-core-foundation =0.3.2`; `windows =0.101.0`; `x11rb =0.14.0` (`xtest`, `randr`). Só em teste: `rmcp` com `client` e `transport-child-process`. Sem `clap`, `chrono`, `anyhow`, `thiserror`, `tracing`.
 
 ## Plataformas
 
@@ -355,7 +355,7 @@ O que cada sistema permite. `status` responde esta tabela para a sessão em que 
 
 No macOS 26 em diante a leitura de janelas pela acessibilidade também exige Gravação de Tela (medido: `App::list()` recusou com essa explicação). Por isso `doctor` trata as duas como necessárias.
 
-"Provada" só entra na tabela do README depois de um job verde no CI rodando a suíte real naquele sistema. Antes disso a linha diz "não testado". Em todos os sistemas a janela do cursor some durante o clique até o `real_overlay` provar ali que o clique passa.
+"Provada" só entra na tabela do README depois de um job verde no CI rodando a suíte real naquele sistema. Antes disso a linha diz "não testado".
 
 ## Apostas
 
@@ -366,7 +366,7 @@ O que este plano supõe sem ter medido, quem confere primeiro e o que acontece s
 | O código real de Windows e de Linux funciona. Aqui ele só passa por `cargo check`; nunca foi executado | O CI, que nasce na tarefa 1. A tarefa 9 lê cada execução e corrige por sistema, em até 3 rodadas | O que não fechar fica "não testado" no README, com o motivo |
 | O `deskgrip` herda, no `macos-26`, as permissões que a imagem do GitHub dá ao `bash` e ao agente do executor. A própria `xa11y` não roda os testes Rust de integração do macOS no CI e concede a permissão por script aos binários de teste | `deskgrip doctor` é o primeiro passo do job | A suíte real do macOS aparece como pulada, nunca verde, e o macOS fica "não testado" no CI. A prova passa a depender de o dono liberar a Gravação de Tela neste Mac. Não se escreve no banco do TCC, nem no executor: é a mesma regra do produto |
 | No X11, remapear um keycode livre e devolver o mapa escreve o que o layout não tem, sem atrapalhar a foto do mapa que a `xa11y` guarda | Tarefa 3 escreve; o job do Ubuntu, com layout US, digita `olá, mundo ✓ 日本` e depois um atalho | O X11 passa a declarar a mesma limitação do Wayland, e o critério 9 fica "parcial no X11" no README e em `docs/validacao.md`. Nunca afrouxado em silêncio |
-| A janela do cursor é transparente, não recebe foco e deixa o clique passar | Tarefa 6; `real_overlay` em cada sistema | Sem transparência: marcador quadrado. Sem clique passante: a janela continua sumindo durante o clique, ou não abre naquele sistema |
+| A janela do cursor é transparente, não recebe foco e deixa o clique passar | Tarefa 6; `real_overlay` em cada sistema | Sem transparência: marcador quadrado. Confirmada nos três |
 | `wgpu` sozinho compila para os três alvos e abre janela nos executores sem placa de vídeo (WARP no Windows, lavapipe no Ubuntu) | Tarefa 1 mede a compilação; o CI mede a janela | `glow` volta só para o sistema que falhar, com a falha em `docs/decisoes.md` |
 | A árvore do AccessKit da janela de teste aparece para a `xa11y` nos três sistemas | Tarefa 4 aqui, se houver permissão; o CI | Ligar `toolkit-accessibility` no executor do Linux; se não fechar, registrar e trocar o controle que não aparece |
 | A conta de unidade vale a 150% no Windows | Teste de unidade. Ninguém confere em tela: o executor roda a 100% | Fica "não testada" no README até alguém conferir |
