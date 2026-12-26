@@ -34,13 +34,14 @@ async function open(browser, options, path = '') {
   page.on('console', (message) => message.type() === 'error' && page.problems.push(message.text()));
   page.on('pageerror', (error) => page.problems.push(error.message));
   await page.goto(URL_BASE + path);
-  await page.evaluate(() => document.fonts.ready);
+  // Sem JavaScript na página, o Firefox nunca responde a esta espera.
+  if (options.javaScriptEnabled !== false) await page.evaluate(() => document.fonts.ready.then(() => true));
   return page;
 }
 
 const measure = () => {
   const root = document.documentElement;
-  const isSeen = (element) => element.checkVisibility() && !element.closest('.status, .skip, svg');
+  const isSeen = (element) => element.checkVisibility() && !element.closest('.status, .skip, svg') && !(element.closest('thead') && getComputedStyle(element.closest('thead')).position === 'absolute');
   const name = (element) => `${element.tagName}.${element.className} "${element.textContent.trim().slice(0, 40)}"`;
   const all = [...document.body.querySelectorAll('*')].filter(isSeen);
   return {
@@ -126,7 +127,8 @@ async function behavior(browser, kind) {
   });
 
   await check(`${kind}: foco visível em tudo que o Tab alcança`, async () => {
-    await page.evaluate(() => { document.activeElement.blur(); scrollTo(0, 0); });
+    await page.reload();
+    await page.waitForSelector('.live');
     const reached = new Set();
     const key = kind === 'webkit' ? 'Alt+Tab' : 'Tab';
     for (let step = 0; step < 90; step += 1) {

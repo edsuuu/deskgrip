@@ -168,7 +168,7 @@ class Stage {
     this.pulse.setAttribute('cx', x);
     this.pulse.setAttribute('cy', y);
     this.pulse.style.opacity = 1;
-    this.pulse.animate([{ r: '4px', opacity: 0 }, { r: '16px', opacity: 1 }], PULSE);
+    if (!this.reduced.matches) this.pulse.animate([{ r: '4px', opacity: 0 }, { r: '16px', opacity: 1 }], PULSE);
   }
 
   settle(index) {

@@ -24,10 +24,11 @@ jobs:
       - run: node qa/palco.mjs --conferir
       - run: npm install --no-save --no-package-lock playwright@1.66.1 axe-core@4.14.1
       - run: npx playwright install --with-deps chromium firefox webkit
-      - run: |
+      - timeout-minutes: 12
+        run: |
           python3 -m http.server 4322 --bind 127.0.0.1 --directory site > /dev/null 2>&1 &
           node qa/site.mjs fotos
-      - if: ${{ !cancelled() }}
+      - if: always()
         uses: actions/upload-artifact@v7
         with:
           name: fotos
