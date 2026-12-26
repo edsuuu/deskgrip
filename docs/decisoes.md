@@ -140,3 +140,35 @@ A falha do Ubuntu é do teste, não do clique. O gerenciador de janelas pôs a m
 | Árvore: valor de campo de senha não sai | A `xa11y` diz quando o campo é de senha |
 
 Do servidor MCP da `xa11y` (`src/mcp/tools.rs` da 0.17.0, MIT) vieram só a ideia dos nomes de argumento e dos limites da árvore. Nenhum código foi copiado; o `NOTICE` da etapa de publicação deve citar a referência.
+
+### O que o CI mostrou
+
+A primeira execução da etapa (51878962812, commit `042f0e7`) ficou vermelha nos três sistemas, por três causas:
+
+| Causa | Onde | Correção |
+|---|---|---|
+| O rótulo `Cheguei` nunca aparecia: o egui acorda um pouco antes do prazo pedido e a janela de teste não pedia de novo | Os três | Defeito da janela de teste: cada quadro pede o tempo que falta |
+| A janela vinha sem título na árvore, e `window` não a achava | Ubuntu | No X11, janela sem nome recebe o `_NET_WM_NAME` da janela do mesmo processo mais próxima |
+| O sistema não dizia qual aplicativo tem o foco (`AXFocusedApplication` vazio), embora o teclado chegasse à janela | macOS | Sem resposta, vale a janela comum mais à frente (`CGWindowListCopyWindowInfo`) |
+
+Segunda execução (51881827245, commit `88a49aa`), com `check` e `doctor-macos` verdes:
+
+| Suíte | macOS 26, 1024 × 768 | Windows, 1024 × 768 | Ubuntu 24.04, X11, 1280 × 800 |
+|---|---|---|---|
+| `real_thread` | 1 de 1 | 1 de 1 | 1 de 1 |
+| `real_screen` | 4 de 4 | 4 de 4 | 4 de 4 |
+| `real_input` | 3 de 3 | 3 de 3 | 3 de 3 |
+| `real_a11y` | 3 de 3 | 3 de 3 | 3 de 3 |
+
+Duas apostas se confirmaram: a árvore do AccessKit aparece nos três, no Linux com a acessibilidade ligada na sessão; e `olá, mundo ✓ 日本` sai inteiro no X11 com layout US, com `ctrl+a` e `f5` funcionando depois.
+
+**Lentidão conhecida no Windows.** A primeira leitura da lista de aplicativos de cada processo demora 20 s no executor (`App::list` da `xa11y`: 20,2 s; depois, milésimos por aplicativo). Atinge a primeira chamada com `window` ou `app`, e a parada espera essa chamada acabar. A leitura da janela em foco, sem escopo, não passa por ali. Não se sabe se acontece fora do executor. A etapa 3, que escreve `windows` e `apps`, deve decidir se lista por `EnumWindows`.
+
+### Não testado
+
+- Wayland inteiro, inclusive o monitor medido pela captura e o texto numa chamada só.
+- Dois monitores de verdade, e escala diferente de 1 em qualquer sistema. Só no simulado.
+- Janela coberta por outra na tela real. Só no simulado.
+- A parada em até 200 ms no meio de `type`, `drag` e `key` na entrada real. Só no simulado, com 10 ms por chamada.
+- A devolução do mapa do X11 depois de um erro no meio, e o que acontece com o processo morto à força.
+- `toggle`, `expand`, `collapse`, `select`, `show_menu`, `focus` e `scroll_into_view` de `element` num programa real. `press` e `set_value` passaram nos três.
