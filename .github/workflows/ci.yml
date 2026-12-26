@@ -3,6 +3,8 @@ name: CI
 on:
   push:
     branches: [work/build]
+    # Os minutos do repositório são limitados: só documento não compila nada.
+    paths-ignore: ["docs/**", "*.md"]
 
 permissions:
   contents: read
@@ -13,6 +15,10 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
   check:
@@ -32,123 +38,162 @@ jobs:
       - run: cargo clippy -p deskgrip --no-default-features --all-targets --locked -- -D warnings
       - run: cargo test -p deskgrip --no-default-features --locked
 
-  # Só informa: sem as permissões do sistema, o macOS real aparece como pulado.
-  doctor-macos:
-    runs-on: macos-26
-    timeout-minutes: 20
-    outputs:
-      exit_code: ${{ steps.doctor.outputs.exit_code }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/cache@v6
-        with:
-          path: |
-            ~/.cargo/registry
-            target
-          key: doctor-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
-      - run: cargo build -p deskgrip --no-default-features --locked
-      - id: doctor
-        run: |
-          code=0
-          ./target/debug/deskgrip doctor > doctor.txt 2>&1 || code=$?
-          cat doctor.txt
-          echo "saída $code"
-          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
-          {
-            echo '```'
-            cat doctor.txt
-            echo '```'
-            echo "Código de saída: $code"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-  # O `if` de um job não enxerga a matriz, e um passo pulado deixaria a célula
-  # verde: por isso o macOS é um job à parte, com os mesmos passos.
-  real-macos:
-    name: real (macos-26)
-    needs: doctor-macos
-    if: needs.doctor-macos.outputs.exit_code == '0'
-    runs-on: macos-26
-    timeout-minutes: 40
-    env:
-      DESKGRIP_E2E: "1"
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/cache@v6
-        with:
-          path: |
-            ~/.cargo/registry
-            target
-          key: real-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
-      - run: cargo build -p fixture --locked
-      - run: cargo test -p deskgrip --test 'real_*' --locked --no-fail-fast -- --ignored --test-threads=1 --nocapture
-      - if: always()
-        timeout-minutes: 2
-        env:
-          DESKGRIP_OVERLAY_SHOT: cursor-macos.png
-        run: ./target/debug/deskgrip serve
-      - if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: cursor-macos
-          path: |
-            cursor-macos.png
-            target/tmp/cursor-na-tela.png
-
+  # Tudo sai da mesma compilação de release: o executável testado é o entregue.
   real:
     name: real (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-24.04]
+        include:
+          - { os: macos-26, system: macos }
+          - { os: windows-latest, system: windows }
+          - { os: ubuntu-24.04, system: linux }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 60
     env:
       DESKGRIP_E2E: "1"
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/cache@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - id: cache
+        uses: actions/cache/restore@v6
         with:
           path: |
             ~/.cargo/registry
             target
-          key: real-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
-      - if: runner.os == 'Linux'
+          key: release-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+
+      # Fica aberta até o fim do job e serve a todos os passos seguintes.
+      - name: Sessão X11
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            at-spi2-core dbus dbus-x11 libx11-xcb1 libxcursor1 libxi6 libxkbcommon-dev libxkbcommon-x11-0 \
-            libxrandr2 mesa-vulkan-drivers openbox x11-xkb-utils xauth xvfb
-      - run: cargo build -p fixture --locked
-      - run: cargo test -p deskgrip --test 'real_*' --locked --no-run
-      - if: runner.os == 'Windows'
-        run: cargo test -p deskgrip --test 'real_*' --locked --no-fail-fast -- --ignored --test-threads=1 --nocapture
-      - if: always() && runner.os == 'Windows'
-        timeout-minutes: 2
-        shell: bash
-        env:
-          DESKGRIP_OVERLAY_SHOT: cursor-windows.png
-        run: ./target/debug/deskgrip.exe serve
-      - if: runner.os == 'Linux'
-        run: |
-          cat > session.sh <<'EOF'
-          set -e
-          setxkbmap us
-          openbox &
-          /usr/libexec/at-spi-bus-launcher --launch-immediately &
+            at-spi2-core dbus libx11-xcb1 libxcursor1 libxi6 libxkbcommon-dev libxkbcommon-x11-0 \
+            libxrandr2 mesa-vulkan-drivers openbox x11-xkb-utils xvfb
+          Xvfb :99 -screen 0 1280x800x24 -ac > /dev/null 2>&1 &
+          export DISPLAY=:99
+          DBUS_SESSION_BUS_ADDRESS=$(dbus-daemon --session --fork --print-address)
+          export DBUS_SESSION_BUS_ADDRESS
+          echo "DISPLAY=$DISPLAY" >> "$GITHUB_ENV"
+          echo "DBUS_SESSION_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS" >> "$GITHUB_ENV"
+          for _ in $(seq 50); do setxkbmap us 2> /dev/null && break; sleep 0.2; done
+          openbox > /dev/null 2>&1 &
+          /usr/libexec/at-spi-bus-launcher --launch-immediately > /dev/null 2>&1 &
           sleep 2
           # Os programas só publicam a árvore com a acessibilidade ligada na sessão.
           dbus-send --session --print-reply --dest=org.a11y.Bus /org/a11y/bus \
             org.freedesktop.DBus.Properties.Set \
             string:org.a11y.Status string:IsEnabled variant:boolean:true
-          DESKGRIP_OVERLAY_SHOT=cursor-linux.png timeout 60 ./target/debug/deskgrip serve || echo "sem o quadro do cursor"
-          cargo test -p deskgrip --test 'real_*' --locked --no-fail-fast -- --ignored --test-threads=1 --nocapture
-          EOF
-          xvfb-run -a -s '-screen 0 1280x800x24' dbus-run-session -- bash session.sh
-      # O primeiro quadro da janela do cursor, para olhar e guardar como evidência.
-      - if: always()
+
+      - name: Compilar
+        run: cargo build --workspace --release --bins --examples --test 'real_*' --locked
+      # Já aqui, e não no fim: a suíte vermelha não joga a compilação fora.
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
+      # Sem as permissões do sistema ele não sai com 0, e a suíte nem começa.
+      - id: doctor
+        name: deskgrip doctor
+        run: ./target/release/deskgrip doctor
+      - name: Suíte real
+        run: cargo test --workspace --release --test 'real_*' --locked --no-fail-fast -- --ignored --test-threads=1 --nocapture
+
+      - name: MCP Inspector por stdio e por HTTP
+        if: ${{ !cancelled() && steps.doctor.outcome == 'success' }}
+        timeout-minutes: 5
+        run: bash qa/inspector.sh target/release
+      - name: Sessão gravada na janela de teste
+        if: ${{ !cancelled() && steps.doctor.outcome == 'success' }}
+        timeout-minutes: 5
+        run: bash qa/gravar.sh target/release evidencia
+      # O primeiro quadro da janela do cursor.
+      - name: Quadro do cursor
+        if: ${{ !cancelled() && steps.doctor.outcome == 'success' }}
+        timeout-minutes: 2
+        env:
+          DESKGRIP_OVERLAY_SHOT: evidencia/cursor.png
+        run: ./target/release/deskgrip serve
+
+      - if: ${{ !cancelled() && steps.doctor.outcome == 'success' }}
+        run: |
+          cp target/tmp/cursor-na-tela.png evidencia/ || true
+          cp target/release/deskgrip* evidencia/
+          rm -f evidencia/*.d evidencia/*.pdb
+      - if: ${{ !cancelled() && steps.doctor.outcome == 'success' }}
         uses: actions/upload-artifact@v7
         with:
-          name: cursor-${{ runner.os == 'Windows' && 'windows' || 'linux' }}
+          name: sessao-${{ matrix.system }}
+          path: evidencia
+
+  # O vídeo sai das imagens que o deskgrip devolveu em cada sistema, uma por segundo.
+  evidencia:
+    needs: real
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: sessao-*
+          path: evidencia
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: |
+          for folder in evidencia/sessao-*; do
+            ffmpeg -v error -framerate 1 -i "$folder/%02d.jpg" \
+              -vf "crop=trunc(iw/2)*2:trunc(ih/2)*2,fps=25,format=yuv420p" "$folder/demo.mp4"
+            ls -l "$folder"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: evidencia
+          path: evidencia
+
+  # Só tenta: o Wayland é declarado, não prometido. Nada aqui concede permissão.
+  wayland:
+    needs: real
+    if: ${{ !cancelled() }}
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      DESKGRIP_E2E: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache/restore@v6
+        with:
           path: |
-            cursor-*.png
-            target/tmp/cursor-na-tela.png
+            ~/.cargo/registry
+            target
+          key: release-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            at-spi2-core dbus grim libxkbcommon-dev libxkbcommon-x11-0 mesa-vulkan-drivers sway \
+            xdg-desktop-portal xdg-desktop-portal-wlr
+      - run: cargo build --workspace --release --bins --test wayland_a11y --locked
+      - run: |
+          export XDG_RUNTIME_DIR=$(mktemp -d) XDG_CURRENT_DESKTOP=sway
+          export WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman
+          cat > session.sh <<'SESSION'
+          dbus-update-activation-environment WAYLAND_DISPLAY SWAYSOCK XDG_CURRENT_DESKTOP XDG_RUNTIME_DIR
+          /usr/libexec/at-spi-bus-launcher --launch-immediately &
+          sleep 2
+          dbus-send --session --print-reply --dest=org.a11y.Bus /org/a11y/bus \
+            org.freedesktop.DBus.Properties.Set \
+            string:org.a11y.Status string:IsEnabled variant:boolean:true
+          cargo test --workspace --release --test wayland_a11y --locked -- --ignored --nocapture
+          echo $? > code
+          swaymsg exit
+          SESSION
+          echo "exec bash $PWD/session.sh > $PWD/session.log 2>&1" > sway.conf
+          timeout 600 dbus-run-session -- sway --config sway.conf || true
+          cat session.log
+          exit "$(cat code)"
