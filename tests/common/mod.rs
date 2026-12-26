@@ -1,0 +1,336 @@
+//! Sobe o servidor e a janela de teste como processos de verdade e garante que
+//! nenhum dos dois sobra, nem quando o teste falha.
+#![allow(dead_code, reason = "cada arquivo de teste usa uma parte")]
+
+use std::io::{BufRead, BufReader, Write};
+use std::path::PathBuf;
+use std::process::{Child, ChildStdin, ChildStdout, Command, ExitStatus, Output, Stdio};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::mpsc::{Receiver, channel};
+use std::time::{Duration, Instant};
+
+use base64::Engine;
+use image::RgbImage;
+use rmcp::ServiceExt;
+use rmcp::model::{CallToolRequestParams, Tool};
+use rmcp::service::{RoleClient, RunningService};
+use rmcp::transport::TokioChildProcess;
+use serde_json::{Value, json};
+
+const DESKGRIP: &str = env!("CARGO_BIN_EXE_deskgrip");
+pub const MAGENTA: [u8; 3] = [0xFF, 0x2B, 0xD6];
+
+/// Pasta de estado de um teste, apagada no fim.
+pub struct Home(pub PathBuf);
+
+impl Home {
+    pub fn new() -> Self {
+        static NEXT: AtomicU32 = AtomicU32::new(0);
+        let name = format!(
+            "{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        );
+        let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
+        std::fs::create_dir_all(&folder).unwrap();
+        Self(folder)
+    }
+
+    /// O `deskgrip` com esta pasta; `scenarios` é `None` no desktop real.
+    pub fn deskgrip(&self, scenarios: Option<&str>, args: &[&str]) -> Command {
+        let mut command = Command::new(DESKGRIP);
+        command.args(args).env("DESKGRIP_HOME", &self.0);
+        if let Some(scenarios) = scenarios {
+            command
+                .env("DESKGRIP_PLATFORM", "fake")
+                .env("DESKGRIP_FAKE", scenarios);
+        }
+        command
+    }
+
+    pub fn run(&self, command: &str) -> Output {
+        self.deskgrip(Some(""), &[command]).output().unwrap()
+    }
+
+    pub fn log(&self) -> String {
+        std::fs::read_to_string(self.0.join("actions.jsonl")).unwrap_or_default()
+    }
+
+    /// Os eventos que a janela simulada recebeu, sem a hora.
+    pub fn events(&self) -> Vec<String> {
+        std::fs::read_to_string(self.0.join("fake-events.log"))
+            .unwrap()
+            .lines()
+            .filter_map(|line| Some(line.split_once(' ')?.1.to_owned()))
+            .filter(|event| event.starts_with("fixture:"))
+            .collect()
+    }
+
+    /// Onde os cliques caíram, em unidades do desktop.
+    pub fn clicks(&self) -> Vec<String> {
+        std::fs::read_to_string(self.0.join("fake-events.log"))
+            .unwrap()
+            .lines()
+            .filter_map(|line| line.split_once("input: click ")?.1.split(' ').next())
+            .map(str::to_owned)
+            .collect()
+    }
+}
+
+impl Drop for Home {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+pub struct Answer {
+    pub text: String,
+    pub image: Option<RgbImage>,
+    pub failed: bool,
+}
+
+/// O servidor com o cliente MCP da `rmcp`.
+pub struct Server {
+    // A ordem importa: o cliente fecha antes de a pasta ser apagada.
+    client: Option<RunningService<RoleClient, ()>>,
+    runtime: tokio::runtime::Runtime,
+    pub home: Home,
+}
+
+impl Server {
+    pub fn fake(scenarios: &str, options: &[&str]) -> Self {
+        Self::start(Some(scenarios), options)
+    }
+
+    pub fn real() -> Self {
+        Self::start(None, &[])
+    }
+
+    fn start(scenarios: Option<&str>, options: &[&str]) -> Self {
+        let home = Home::new();
+        let mut args = vec!["serve"];
+        args.extend(options);
+        let command = home.deskgrip(scenarios, &args);
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let client = runtime.block_on(async {
+            let process = TokioChildProcess::new(tokio::process::Command::from(command)).unwrap();
+            ().serve(process).await.unwrap()
+        });
+        Self {
+            client: Some(client),
+            runtime,
+            home,
+        }
+    }
+
+    fn client(&self) -> &RunningService<RoleClient, ()> {
+        self.client.as_ref().unwrap()
+    }
+
+    pub fn tools(&self) -> Vec<Tool> {
+        self.runtime
+            .block_on(self.client().list_tools(None))
+            .unwrap()
+            .tools
+    }
+
+    pub fn call(&self, tool: &str, args: Value) -> Answer {
+        let request = CallToolRequestParams::new(tool.to_owned())
+            .with_arguments(args.as_object().unwrap().clone());
+        let result = self
+            .runtime
+            .block_on(self.client().call_tool(request))
+            .unwrap();
+        let images: Vec<_> = result
+            .content
+            .iter()
+            .filter_map(|block| block.as_image())
+            .collect();
+        assert!(images.len() <= 1, "mais de uma imagem na resposta");
+        Answer {
+            text: result.content[0].as_text().unwrap().text.clone(),
+            image: images.first().map(|image| {
+                let bytes = base64::engine::general_purpose::STANDARD
+                    .decode(&image.data)
+                    .unwrap();
+                image::load_from_memory(&bytes).unwrap().to_rgb8()
+            }),
+            failed: result.is_error == Some(true),
+        }
+    }
+}
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        // Fecha a conexão e espera o processo; se ele não sair, o transporte o mata.
+        if let Some(client) = self.client.take() {
+            let _ = self.runtime.block_on(client.cancel());
+        }
+    }
+}
+
+/// O protocolo cru, linha a linha: para os dois ciclos e para enviar sem esperar.
+pub struct Raw {
+    child: Child,
+    input: Option<ChildStdin>,
+    output: BufReader<ChildStdout>,
+    pub home: Home,
+}
+
+impl Raw {
+    pub fn fake(scenarios: &str) -> Self {
+        let home = Home::new();
+        let mut child = home
+            .deskgrip(Some(scenarios), &["serve"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        Self {
+            input: child.stdin.take(),
+            output: BufReader::new(child.stdout.take().unwrap()),
+            child,
+            home,
+        }
+    }
+
+    pub fn initialized(scenarios: &str) -> Self {
+        let mut raw = Self::fake(scenarios);
+        raw.initialize("2025-06-18");
+        raw
+    }
+
+    pub fn initialize(&mut self, version: &str) -> Value {
+        self.request(
+            0,
+            "initialize",
+            json!({
+                "protocolVersion": version,
+                "capabilities": {},
+                "clientInfo": {"name": "teste", "version": "1"}
+            }),
+        );
+        let answer = self.read();
+        self.send(&json!({"jsonrpc": "2.0", "method": "notifications/initialized"}));
+        answer
+    }
+
+    pub fn request(&mut self, id: u32, method: &str, params: Value) {
+        self.send(&json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params}));
+    }
+
+    pub fn call(&mut self, id: u32, tool: &str, args: Value) {
+        self.request(id, "tools/call", json!({"name": tool, "arguments": args}));
+    }
+
+    pub fn send(&mut self, message: &Value) {
+        let input = self.input.as_mut().unwrap();
+        writeln!(input, "{message}").unwrap();
+        input.flush().unwrap();
+    }
+
+    pub fn read(&mut self) -> Value {
+        let mut line = String::new();
+        self.output.read_line(&mut line).unwrap();
+        serde_json::from_str(&line).unwrap_or_else(|error| panic!("{error}: {line:?}"))
+    }
+
+    /// Fecha a entrada, como um cliente que termina.
+    pub fn close(&mut self) -> ExitStatus {
+        self.input.take();
+        self.child.wait().unwrap()
+    }
+}
+
+impl Drop for Raw {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// A janela de teste. Compile antes: `cargo build -p fixture`.
+pub struct Fixture {
+    child: Child,
+    lines: Receiver<String>,
+    seen: Vec<String>,
+}
+
+impl Fixture {
+    pub fn open() -> Self {
+        let path = PathBuf::from(DESKGRIP)
+            .with_file_name(format!("fixture{}", std::env::consts::EXE_SUFFIX));
+        let mut child = Command::new(&path)
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap_or_else(|error| panic!("rode antes `cargo build -p fixture`: {error}"));
+        let output = BufReader::new(child.stdout.take().unwrap());
+        let (sender, lines) = channel();
+        std::thread::spawn(move || {
+            for line in output.lines().map_while(Result::ok) {
+                if sender.send(line).is_err() {
+                    return;
+                }
+            }
+        });
+        Self {
+            child,
+            lines,
+            seen: Vec::new(),
+        }
+    }
+
+    /// Espera uma linha que comece assim e devolve o resto dela.
+    pub fn wait_for(&mut self, start: &str) -> String {
+        let limit = Instant::now() + Duration::from_secs(30);
+        loop {
+            if let Some(index) = self.seen.iter().position(|line| line.starts_with(start)) {
+                return self.seen.remove(index)[start.len()..].trim().to_owned();
+            }
+            let left = limit.saturating_duration_since(Instant::now());
+            match self.lines.recv_timeout(left) {
+                Ok(line) => self.seen.push(line),
+                Err(_) => panic!(
+                    "a janela de teste não disse `{start}`; disse {:#?}",
+                    self.seen
+                ),
+            }
+        }
+    }
+
+    /// Esquerda, topo, largura e altura do controle, na unidade do desktop.
+    pub fn rect(&mut self, name: &str) -> [f64; 4] {
+        let values = self.wait_for(&format!("fixture: rect {name} "));
+        let values: Vec<f64> = values
+            .split(' ')
+            .map(|value| value.parse().unwrap())
+            .collect();
+        values.try_into().unwrap()
+    }
+}
+
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// Quantos pixels do magenta do cursor há perto do ponto.
+pub fn magenta_near(image: &RgbImage, x: u32, y: u32) -> usize {
+    let close = |pixel: &image::Rgb<u8>| {
+        pixel
+            .0
+            .iter()
+            .zip(MAGENTA)
+            .all(|(actual, wanted)| actual.abs_diff(wanted) < 60)
+    };
+    let (right, bottom) = ((x + 16).min(image.width()), (y + 24).min(image.height()));
+    (y..bottom)
+        .flat_map(|row| (x..right).map(move |column| (column, row)))
+        .filter(|(column, row)| close(image.get_pixel(*column, *row)))
+        .count()
+}
