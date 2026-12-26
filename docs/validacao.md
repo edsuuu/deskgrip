@@ -66,5 +66,4 @@ Fora da tabela, o clique que abre a segunda janela, que pede 1000 ms de espera e
 - Liberar Gravação de Tela e Acessibilidade para o deskgrip num Mac de uso, para provar fora do executor do Actions.
 - Assinar os executáveis. Sem isso, o Gatekeeper e o SmartScreen avisam.
 - Conferir num Windows a 150% de escala que o clique cai no lugar.
-- Ligar o GitHub Pages no repositório antes do primeiro envio à `main`.
-- Criar os rótulos `defeito` e `ideia`, que os modelos de issue usam.
+

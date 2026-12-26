@@ -1,6 +1,6 @@
 name: Algo não funciona
 description: Uma ferramenta falhou, agiu no lugar errado ou respondeu o que não devia
-labels: [defeito]
+labels: [bug]
 body:
   - type: markdown
     attributes:

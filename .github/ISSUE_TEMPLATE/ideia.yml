@@ -1,6 +1,6 @@
 name: Ideia
 description: Algo que o deskgrip ainda não faz
-labels: [ideia]
+labels: [enhancement]
 body:
   - type: textarea
     id: problema
