@@ -406,3 +406,5 @@ O clique de mouse não roda nesse executor: `/dev/uinput` é só do administrado
 | Sem retângulo, mas com `[offscreen]`, segue `fora da vista` | É o caso do item rolado para fora: aí rolar resolve |
 | `WindowInfo.bounds` virou `Option` | Janela sem lugar conhecido saía como `@0,0 0x0`, e `screen` respondia que ela estava fora dos monitores. No Sway isso acontece com duas janelas do mesmo programa com título e tamanho iguais |
 | `screen` com essa janela responde `unsupported`, e não `not_found` | A janela existe. É o mesmo código do `click` com `target` em elemento sem posição |
+
+No Sway de verdade, com a janela de teste abrindo a segunda com o mesmo título e tamanho: execução [52002061680](https://github.com/edsuuu/deskgrip/actions/runs/52002061680), com os três sistemas e o `wayland` verdes. Ali a janela também sai sem título, porque o Sway não diz qual das duas é: ela se acha pelo id que `windows` mostra.
