@@ -217,15 +217,22 @@ fn read(desktop: &mut RealDesktop) -> Result<Vec<Monitor>, Error> {
         .collect())
 }
 
-/// O portal entrega a tela inteira e não diz o tamanho antes.
+/// O tamanho da imagem que o portal entrega, que é a tela inteira. Com uma tela só o
+/// compositor já diz, sem capturar nem perguntar à pessoa; com mais, só medindo.
 /// ponytail: medida uma vez; trocar a resolução pede abrir o servidor de novo.
 #[cfg(target_os = "linux")]
 fn wayland_area(desktop: &mut RealDesktop) -> Result<Rect, Error> {
     if let Some(area) = desktop.wayland_area {
         return Ok(area);
     }
-    let shot = xa11y::screenshot().map_err(super::translate)?;
-    let area = Rect::new(0.0, 0.0, f64::from(shot.width), f64::from(shot.height));
+    let (width, height) = match super::wayland::only_output_size() {
+        Some(size) => size,
+        None => {
+            let shot = xa11y::screenshot().map_err(super::translate)?;
+            (shot.width, shot.height)
+        }
+    };
+    let area = Rect::new(0.0, 0.0, f64::from(width), f64::from(height));
     desktop.wayland_area = Some(area);
     Ok(area)
 }
