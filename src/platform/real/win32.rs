@@ -15,6 +15,7 @@ use windows::Win32::System::Threading::{
     GetProcessId, OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
     QueryFullProcessImageNameW,
 };
+use windows::Win32::UI::Input::KeyboardAndMouse::{INPUT, INPUT_MOUSE, SendInput};
 use windows::Win32::UI::Shell::{
     SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW,
     ShellExecuteExW,
@@ -209,8 +210,19 @@ pub fn act(window: &WindowInfo, action: WindowAction) -> Result<(), Error> {
                 ask(SW_RESTORE);
             }
             wait_for(|| {
-                // SAFETY: aceita qualquer identificador. O Windows pode recusar.
-                let _ = unsafe { SetForegroundWindow(target) };
+                // O Windows só troca a janela da frente a pedido de quem fez a última
+                // entrada, e o deskgrip quase nunca está na frente. Um movimento de
+                // mouse de zero pixel conta como entrada e não mexe em nada.
+                let nothing = INPUT {
+                    r#type: INPUT_MOUSE,
+                    ..Default::default()
+                };
+                // SAFETY: a entrada vive até o fim da chamada, e a segunda aceita
+                // qualquer identificador. O Windows ainda pode recusar.
+                unsafe {
+                    SendInput(&[nothing], size_of::<INPUT>() as i32);
+                    let _ = SetForegroundWindow(target);
+                }
                 is_front()
             })
         }
