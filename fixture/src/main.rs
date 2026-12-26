@@ -121,11 +121,16 @@ impl Fixture {
             .clicked()
         {
             self.late_since = Some(Instant::now());
-            ui.ctx().request_repaint_after(LATE);
         }
-        if !self.arrived && self.late_since.is_some_and(|since| since.elapsed() >= LATE) {
-            self.arrived = true;
-            println!("fixture: late");
+        if let Some(since) = self.late_since.filter(|_| !self.arrived) {
+            // O egui acorda um pouco antes do pedido: cada quadro pede o que falta.
+            match LATE.checked_sub(since.elapsed()) {
+                Some(left) => ui.ctx().request_repaint_after(left),
+                None => {
+                    self.arrived = true;
+                    println!("fixture: late");
+                }
+            }
         }
         if self.arrived {
             self.put(ui, "Cheguei", egui::Label::new("Cheguei"));
