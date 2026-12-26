@@ -168,7 +168,7 @@ impl Ctx {
                     .iter()
                     .take(MAX_CANDIDATES)
                     .map(|element| {
-                        let place = outline::place(element.bounds, &view);
+                        let place = outline::place(element.bounds, element.is_offscreen, &view);
                         format!("{} \"{}\" {place}", element.role, element.name)
                     })
                     .collect();

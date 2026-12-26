@@ -100,6 +100,7 @@ pub struct Found {
     pub role: String,
     pub name: String,
     pub bounds: Option<Rect>,
+    pub is_offscreen: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -149,7 +150,8 @@ pub struct WindowInfo {
     pub app: String,
     pub pid: u32,
     pub title: String,
-    pub bounds: Rect,
+    /// `None` quando não dá para saber onde ela está.
+    pub bounds: Option<Rect>,
     pub focused: bool,
     pub minimized: bool,
 }

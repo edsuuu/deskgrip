@@ -5,7 +5,8 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 
 use crate::dispatch::Ctx;
-use crate::domain::view::{Point, Size, View};
+use crate::domain::outline::UNKNOWN_PLACE;
+use crate::domain::view::{Point, Rect, Size, View};
 use crate::domain::wait;
 use crate::error::{Code, Error};
 use crate::platform::{WindowAction, WindowInfo, find_app};
@@ -61,8 +62,7 @@ fn size(view: &View, width: f64, height: f64) -> Size {
 }
 
 /// O retângulo sai inteiro, mesmo fora da imagem: é o que `move` recebe de volta.
-fn window_line(window: &WindowInfo, view: &View) -> String {
-    let area = window.bounds;
+fn window_place(area: Rect, view: &View) -> String {
     let (left, top) = view.scaled(Point {
         x: area.x,
         y: area.y,
@@ -72,13 +72,23 @@ fn window_line(window: &WindowInfo, view: &View) -> String {
         y: area.y + area.height,
     });
     format!(
-        "{} \"{}\" · {} ({}) · @{left:.0},{top:.0} {:.0}x{:.0}{}{}",
+        "@{left:.0},{top:.0} {:.0}x{:.0}",
+        right - left,
+        bottom - top
+    )
+}
+
+fn window_line(window: &WindowInfo, view: &View) -> String {
+    let place = window.bounds.map_or_else(
+        || UNKNOWN_PLACE.to_owned(),
+        |bounds| window_place(bounds, view),
+    );
+    format!(
+        "{} \"{}\" · {} ({}) · {place}{}{}",
         window.id,
         window.title,
         window.app,
         window.pid,
-        right - left,
-        bottom - top,
         if window.focused { " · em foco" } else { "" },
         if window.minimized {
             " · minimizada"

@@ -152,3 +152,26 @@ fn a_target_works_wherever_a_pixel_does() {
     );
     assert!(events.last().unwrap().starts_with("fixture: drag Volume "));
 }
+
+/// Como no Sway: de um programa que não diz onde está, só se sabe o que foi rolado.
+#[test]
+fn an_unknown_place_is_not_called_out_of_view() {
+    let server = Server::fake("unplaced", &[]);
+    let tree = server.call("tree", json!({})).text;
+    for line in [
+        "window \"deskgrip Fixture\" lugar desconhecido",
+        "  button \"Somar\" lugar desconhecido",
+        "  list_item \"Item 50\" [offscreen] fora da vista",
+    ] {
+        assert!(tree.lines().any(|other| other == line), "{line}\n{tree}");
+    }
+
+    let ambiguous = |target: &str| server.call("click", json!({"target": target})).text;
+    let twins = ambiguous("button[name='Duplicado']");
+    assert!(
+        twins.contains("button \"Duplicado\" lugar desconhecido;"),
+        "{twins}"
+    );
+    let scrolled = ambiguous("list_item[name^='Item 4']");
+    assert!(scrolled.contains("\"Item 40\" fora da vista"), "{scrolled}");
+}
