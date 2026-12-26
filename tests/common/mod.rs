@@ -276,10 +276,24 @@ impl Fixture {
                 }
             }
         });
-        Self {
+        let mut fixture = Self {
             child,
             lines,
             seen: Vec::new(),
+        };
+        match fixture.lines.recv_timeout(Duration::from_secs(30)) {
+            Ok(line) => fixture.seen.push(line),
+            Err(error) => panic!("a janela de teste não abriu: {error}"),
+        }
+        fixture.settle();
+        fixture
+    }
+
+    /// Espera a janela parar de falar. Ao abrir, o gerenciador de janelas põe a
+    /// moldura e a janela muda de lugar.
+    pub fn settle(&mut self) {
+        while let Ok(line) = self.lines.recv_timeout(Duration::from_secs(1)) {
+            self.seen.push(line);
         }
     }
 
@@ -301,9 +315,16 @@ impl Fixture {
         }
     }
 
-    /// Esquerda, topo, largura e altura do controle, na unidade do desktop.
-    pub fn rect(&mut self, name: &str) -> [f64; 4] {
-        let values = self.wait_for(&format!("fixture: rect {name} "));
+    /// Esquerda, topo, largura e altura do controle, na unidade do desktop, pela
+    /// última linha que a janela escreveu sobre ele.
+    pub fn rect(&self, name: &str) -> [f64; 4] {
+        let start = format!("fixture: rect {name} ");
+        let values = self
+            .seen
+            .iter()
+            .rev()
+            .find_map(|line| line.strip_prefix(&start))
+            .unwrap_or_else(|| panic!("sem posição de {name}: {:#?}", self.seen));
         let values: Vec<f64> = values
             .split(' ')
             .map(|value| value.parse().unwrap())
