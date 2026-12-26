@@ -202,11 +202,54 @@ Duas apostas se confirmaram: a árvore do AccessKit aparece nos três, no Linux 
 | `--no-overlay` desliga também a tecla de emergência | As duas dependem do mesmo laço de janelas. `deskgrip stop` continua valendo |
 | `--stop-key` pede uma modificadora, ou uma tecla de função | Uma letra sozinha pararia tudo a cada uso |
 | A seta da janela é a imagem gerada por `domain/cursor.rs`, com transparência | O polígono é côncavo e o egui não o preenche. Assim a tela e a imagem têm a mesma seta |
-| `winit` entrou como dependência direta no macOS | O `eframe` só deixa tirar o ícone do Dock e o roubo de foco por um tipo dela, que ele não reexporta. Já estava na árvore, na mesma versão |
+| `winit` entrou como dependência direta no macOS e no Windows | O `eframe` só deixa tirar o ícone do Dock, o roubo de foco e a borda do Windows por tipos dela, que ele não reexporta. Já estava na árvore, na mesma versão |
+| O cursor é sempre desenhado na imagem | No X11 a janela dizia estar no lugar sem ter aparecido, e a imagem saía sem cursor |
 | `objc2-app-kit` entrou no macOS | Pedir para um programa sair como o menu dele pede. Já estava na árvore |
+
+### O que o CI mostrou
+
+Só uma execução rodou: 51895422226, commit `ae2c125`, https://github.com/edsuuu/deskgrip/actions/runs/51895422226. `check` e `doctor-macos` verdes; os três jobs reais vermelhos.
+
+| Suíte | macOS 26 | Windows | Ubuntu 24.04, X11 |
+|---|---|---|---|
+| `real_desktop` | 1 de 4 | 2 de 4 | 1 de 3 |
+| `real_overlay` | 1 de 4 | 4 de 4 | 2 de 4 |
+| `real_a11y`, `real_input`, `real_screen` | Verdes | Verdes | Verdes |
+| `real_thread` | Verde | Verde | Vermelho |
+
+| Falha | Onde | Causa | Correção |
+|---|---|---|---|
+| `opens_and_quits_a_program_by_path`, `opens_a_program_by_name` | Os três (o segundo não existe no Linux) | Do teste: esperava a resposta terminando em "encerrado", e ela segue com a vista. O programa abriu e saiu | O teste procura a palavra |
+| `the_seven_actions_change_the_window` | macOS e Ubuntu | Do teste: a janela andou, como a lista mostra, mas a de teste não redesenhou e disse a posição velha. As ações depois de "mover" não chegaram a rodar ali. No Windows as sete passaram | A janela de teste redesenha a cada 250 ms |
+| Captura com prazo estourado em dois testes de `real_overlay` | macOS | O ScreenCaptureKit trava quando dois processos do mesmo programa capturam | Só um processo captura por vez no teste. O limite vale também para quem abrir dois servidores |
+| `the_emergency_key_stops_and_never_resumes` | macOS | Quem envia a tecla pela `xa11y` responde que ela não chegou. Não se sabe se o atalho disparou: o teste parou antes de olhar | O teste passa a olhar só se parou |
+| Marcador ausente da tela em dois testes de `real_overlay` e em `real_thread` | Ubuntu | Causa provável, pela leitura da `winit`: ela põe o pedido de posição na fila e só o envia no quadro seguinte, que não vinha | Um quadro a mais depois de mover; a janela só conta como parada depois dele e só conta como aberta 300 ms depois do primeiro |
+
+**Nenhuma dessas correções rodou no CI.** A execução seguinte (51900027399, commit `74dcbe3`), repetida uma vez, não começou: o GitHub recusou os jobs por pagamento ou limite de gasto da conta. Aqui elas só passaram por `clippy` nos três alvos e pela suíte simulada.
+
+### O quadro da janela em cada sistema
+
+Gravado por `DESKGRIP_OVERLAY_SHOT` na execução 51895422226 e olhado um a um, em `docs/evidencias/design/`.
+
+| Sistema | O que se vê |
+|---|---|
+| macOS | Seta magenta com contorno branco, fundo transparente |
+| Windows | A mesma seta. Na captura da tela havia também uma borda cinza de 1 pixel em volta da janela, posta pelo sistema; a remoção não foi vista em tela |
+| Ubuntu, sem compositor | Marcador quadrado magenta de 12 pontos com borda branca |
 
 ### Clique que atravessa a janela do cursor
 
 | Sistema | `click_through()` | Prova |
 |---|---|---|
-| Windows | `true` | `clicks_go_through_the_window` verde em https://github.com/edsuuu/deskgrip/actions/runs/51895422226: outro processo clicou com a janela parada em cima do alvo, e o alvo recebeu |
+| Windows | `true` | `clicks_go_through_the_window` verde na execução 51895422226 (endereço acima): outro processo clicou com a janela parada em cima do alvo, e o alvo recebeu. A retirada da borda veio depois e não foi provada de novo |
+| macOS | `false` | O teste parou na captura, antes do clique |
+| Linux X11 | `false` | O teste parou na conferência do marcador, antes do clique |
+
+### Não testado
+
+- `real_desktop` e `real_overlay` com as correções acima, nos três sistemas.
+- No macOS e no X11: redimensionar, minimizar, maximizar, restaurar, focar e fechar uma janela de verdade.
+- Tecla de emergência no macOS. No Windows e no X11 ela parou, e apertada de novo continuou parada.
+- Pedido de senha na frente e tela bloqueada de verdade. Só no simulado.
+- Wayland inteiro, com as permissões e a tabela dele.
+- Escala diferente de 100% e dois monitores de verdade, também para a janela do cursor.
