@@ -340,6 +340,51 @@ impl Drop for Fixture {
     }
 }
 
+/// As suítes `real_*` movem o ponteiro e escrevem de verdade.
+pub fn require_a_test_machine() {
+    assert_eq!(
+        std::env::var("DESKGRIP_E2E").as_deref(),
+        Ok("1"),
+        "esta suíte move o ponteiro e digita; rode com DESKGRIP_E2E=1"
+    );
+}
+
+/// O que a resposta de `screen` diz: tamanho da imagem e o retângulo do desktop.
+#[derive(Debug, Clone, Copy)]
+pub struct Shown {
+    pub width: f64,
+    pub height: f64,
+    area: [f64; 4],
+}
+
+impl Shown {
+    pub fn read(text: &str) -> Self {
+        let line = text.lines().next().unwrap_or_default();
+        let numbers: Vec<f64> = line
+            .split_once("imagem ")
+            .unwrap_or_else(|| panic!("{text}"))
+            .1
+            .split(|character: char| !(character.is_ascii_digit() || "-.".contains(character)))
+            .filter_map(|part| part.parse().ok())
+            .collect();
+        let [width, height, area @ ..] = <[f64; 6]>::try_from(numbers).unwrap();
+        Self {
+            width,
+            height,
+            area,
+        }
+    }
+
+    /// O pixel no centro de um retângulo do desktop.
+    pub fn pixel(&self, [x, y, width, height]: [f64; 4]) -> (u32, u32) {
+        let [left, top, area_width, area_height] = self.area;
+        (
+            ((x + width / 2.0 - left) * self.width / area_width) as u32,
+            ((y + height / 2.0 - top) * self.height / area_height) as u32,
+        )
+    }
+}
+
 /// Quantos pixels do magenta do cursor há perto do ponto.
 pub fn magenta_near(image: &RgbImage, x: u32, y: u32) -> usize {
     let close = |pixel: &image::Rgb<u8>| {
