@@ -1,7 +1,10 @@
 //! O que o compositor do Wayland conta sem pedir permissão.
 
+use serde_json::Value;
 use wayland_client::protocol::{wl_output, wl_registry};
 use wayland_client::{Connection, Dispatch, Proxy, QueueHandle, WEnum};
+
+use crate::platform::Rect;
 
 #[derive(Default)]
 struct Outputs {
@@ -87,9 +90,56 @@ impl Dispatch<wl_output::WlOutput, ()> for Outputs {
     }
 }
 
+/// Processo, retângulo e título de cada janela do Sway. `None` nos outros.
+pub fn sway_titles() -> Option<Vec<(u32, Rect, String)>> {
+    let output = std::process::Command::new("swaymsg")
+        .args(["-t", "get_tree", "-r"])
+        .stdin(std::process::Stdio::null())
+        .output()
+        .ok()?;
+    Some(titles(&serde_json::from_slice(&output.stdout).ok()?))
+}
+
+/// Só a janela tem processo: saída, área de trabalho e divisão ficam de fora.
+fn titles(node: &Value) -> Vec<(u32, Rect, String)> {
+    let window = || {
+        let side = |name: &str| node["rect"][name].as_f64();
+        Some((
+            u32::try_from(node["pid"].as_u64()?).ok()?,
+            Rect::new(side("x")?, side("y")?, side("width")?, side("height")?),
+            node["name"].as_str()?.to_owned(),
+        ))
+    };
+    let children = ["nodes", "floating_nodes"]
+        .into_iter()
+        .filter_map(|name| node[name].as_array())
+        .flatten()
+        .flat_map(titles);
+    window().into_iter().chain(children).collect()
+}
+
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
+
+    #[test]
+    fn finds_tiled_and_floating_windows_in_the_sway_tree() {
+        let rect = json!({"x": 0, "y": 25, "width": 1280, "height": 695});
+        let window = |pid: u32, name: &str| json!({"pid": pid, "name": name, "rect": rect});
+        let tree = json!({"name": "root", "rect": rect, "nodes": [{
+            "name": "1",
+            "rect": rect,
+            "nodes": [window(7, "Uma")],
+            "floating_nodes": [window(8, "Outra")]
+        }]});
+        let area = Rect::new(0.0, 25.0, 1280.0, 695.0);
+        assert_eq!(
+            titles(&tree),
+            [(7, area, "Uma".to_owned()), (8, area, "Outra".to_owned())]
+        );
+    }
 
     #[test]
     fn knows_the_size_only_with_one_output() {
