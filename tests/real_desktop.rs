@@ -178,7 +178,7 @@ fn opens_a_program_by_name() {
 #[ignore = "troca a área de transferência; rode com DESKGRIP_E2E=1"]
 fn another_process_reads_the_text_copied_here() {
     require_a_test_machine();
-    let (one, other) = (Server::real(), Server::real_with(&["--no-overlay"], &[]));
+    let (one, other) = (Server::real(), Server::real_with(&["--no-overlay"]));
     for text in ["olá, mundo ✓ 日本 😀\nsegunda linha", "x"] {
         let set = one.call("clipboard", json!({"action": "set", "text": text}));
         assert!(!set.failed, "{}", set.text);

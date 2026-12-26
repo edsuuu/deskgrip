@@ -8,9 +8,6 @@ use crate::domain::view::Point;
 use crate::platform::Chord;
 use crate::stop::Stop;
 
-/// Os sistemas em que o `real_overlay` já provou que o clique atravessa a janela. A
-/// execução de cada um está em `docs/decisoes.md`.
-const CLICK_THROUGH: bool = cfg!(any(windows, target_os = "macos"));
 /// Da janela chegar ao lugar até ela aparecer ali na tela.
 const COMPOSE: Duration = Duration::from_millis(40);
 /// Quanto esperar a janela além do tempo do deslize.
@@ -144,11 +141,6 @@ pub fn rest() -> Option<Point> {
 /// Se há janela. O motivo de não haver sai em `report`.
 pub fn available() -> bool {
     state().window.is_ok()
-}
-
-/// Com `false`, a janela sai da frente antes de cada clique e arrasto.
-pub fn click_through() -> bool {
-    CLICK_THROUGH || std::env::var_os("DESKGRIP_OVERLAY_TRUST").is_some_and(|value| value == "1")
 }
 
 /// As linhas de `status` sobre a janela e a tecla.

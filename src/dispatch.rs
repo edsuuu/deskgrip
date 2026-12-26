@@ -232,21 +232,6 @@ impl Ctx {
         }
     }
 
-    /// Enquanto não houver prova de que o clique atravessa, a janela do cursor
-    /// sai da frente.
-    pub fn with_cursor_hidden<T>(
-        &mut self,
-        action: impl FnOnce(&mut Self) -> Result<T, Error>,
-    ) -> Result<T, Error> {
-        if overlay::click_through() {
-            return action(self);
-        }
-        overlay::hide();
-        let result = action(self);
-        overlay::show();
-        result
-    }
-
     fn check_view(&self, tool: &Tool, args: &Args) -> Result<(), Error> {
         let wanted = tools::number(args, "view").map(|view| view as u64);
         if wanted.is_some_and(|wanted| wanted != self.view_id) {

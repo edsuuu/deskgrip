@@ -30,10 +30,8 @@ pub fn click(ctx: &mut Ctx, args: &Args) -> Result<Output, Error> {
     let count = number(args, "count").map_or(1, |count| count as u8);
     let at = ctx.point(args, &scope(args))?;
     walk(ctx, at, ctx.options.cursor_ms)?;
-    ctx.with_cursor_hidden(|ctx| {
-        ctx.check_stop()?;
-        ctx.desktop.click(at, button, count, &held)
-    })?;
+    ctx.check_stop()?;
+    ctx.desktop.click(at, button, count, &held)?;
     Ok(format!("clique em {}", ctx.describe_point(at)?).into())
 }
 
@@ -50,14 +48,12 @@ pub fn drag(ctx: &mut Ctx, args: &Args) -> Result<Output, Error> {
     let to = ctx.point(object(args, "to"), &scope)?;
     let duration = number(args, "duration_ms").map_or(DRAG_MS, |duration| duration as u64);
     walk(ctx, from, ctx.options.cursor_ms)?;
-    ctx.with_cursor_hidden(|ctx| {
-        ctx.check_stop()?;
-        ctx.desktop.button_down(Button::Left)?;
-        ctx.settle(DRAG_HOLD_MS)?;
-        walk_from(ctx, from, to, duration)?;
-        ctx.settle(DRAG_HOLD_MS)?;
-        ctx.desktop.button_up(Button::Left)
-    })?;
+    ctx.check_stop()?;
+    ctx.desktop.button_down(Button::Left)?;
+    ctx.settle(DRAG_HOLD_MS)?;
+    walk_from(ctx, from, to, duration)?;
+    ctx.settle(DRAG_HOLD_MS)?;
+    ctx.desktop.button_up(Button::Left)?;
     Ok(format!(
         "arrasto de {} a {}",
         ctx.describe_point(from)?,
@@ -74,10 +70,8 @@ pub fn scroll(ctx: &mut Ctx, args: &Args) -> Result<Output, Error> {
     }
     let at = ctx.point(args, &scope(args))?;
     walk(ctx, at, ctx.options.cursor_ms)?;
-    ctx.with_cursor_hidden(|ctx| {
-        ctx.check_stop()?;
-        ctx.desktop.scroll(at, dx, dy)
-    })?;
+    ctx.check_stop()?;
+    ctx.desktop.scroll(at, dx, dy)?;
     Ok(format!("rolagem de {dx},{dy} linhas em {}", ctx.describe_point(at)?).into())
 }
 

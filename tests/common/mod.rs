@@ -102,23 +102,22 @@ pub struct Server {
 
 impl Server {
     pub fn fake(scenarios: &str, options: &[&str]) -> Self {
-        Self::start(Some(scenarios), options, &[])
+        Self::start(Some(scenarios), options)
     }
 
     pub fn real() -> Self {
-        Self::start(None, &[], &[])
+        Self::start(None, &[])
     }
 
-    pub fn real_with(options: &[&str], variables: &[(&str, &str)]) -> Self {
-        Self::start(None, options, variables)
+    pub fn real_with(options: &[&str]) -> Self {
+        Self::start(None, options)
     }
 
-    fn start(scenarios: Option<&str>, options: &[&str], variables: &[(&str, &str)]) -> Self {
+    fn start(scenarios: Option<&str>, options: &[&str]) -> Self {
         let home = Home::new();
         let mut args = vec!["serve"];
         args.extend(options);
-        let mut command = home.deskgrip(scenarios, &args);
-        command.envs(variables.iter().copied());
+        let command = home.deskgrip(scenarios, &args);
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()

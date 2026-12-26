@@ -14,9 +14,9 @@ use serde_json::{Value, json};
 /// Do ponteiro a um ponto pintado da seta, e também do marcador.
 const INSIDE: (u32, u32) = (5, 11);
 
-fn open(options: &[&str], variables: &[(&str, &str)]) -> Server {
+fn open(options: &[&str]) -> Server {
     require_a_test_machine();
-    let server = Server::real_with(options, variables);
+    let server = Server::real_with(options);
     let limit = Instant::now() + Duration::from_secs(60);
     loop {
         let status = server.call("status", json!({})).text;
@@ -30,7 +30,7 @@ fn open(options: &[&str], variables: &[(&str, &str)]) -> Server {
 }
 
 fn observer() -> Server {
-    Server::real_with(&["--no-overlay"], &[])
+    Server::real_with(&["--no-overlay"])
 }
 
 fn act(server: &Server, tool: &str, mut args: Value) -> String {
@@ -70,7 +70,7 @@ fn look_for_the_cursor(server: &Server, x: u32, y: u32) -> RgbImage {
 #[test]
 #[ignore = "move o ponteiro; rode com DESKGRIP_E2E=1"]
 fn the_arrow_is_on_the_screen_and_the_rest_of_the_window_is_not() {
-    let (server, observer) = (open(&[], &[]), observer());
+    let (server, observer) = (open(&[]), observer());
     let _fixture = Fixture::open();
     let (before, _) = look(&observer);
     let (x, y) = (before.width() / 2, before.height() / 2);
@@ -91,7 +91,7 @@ fn the_arrow_is_on_the_screen_and_the_rest_of_the_window_is_not() {
 #[test]
 #[ignore = "move o ponteiro; rode com DESKGRIP_E2E=1"]
 fn who_owns_the_window_sees_it_and_can_hide_it() {
-    let server = open(&[], &[]);
+    let server = open(&[]);
     let (image, _) = look(&server);
     let (x, y) = (image.width() / 2, image.height() / 2);
     act(&server, "move", json!({"x": x, "y": y}));
@@ -107,7 +107,7 @@ fn who_owns_the_window_sees_it_and_can_hide_it() {
 #[test]
 #[ignore = "clica; rode com DESKGRIP_E2E=1"]
 fn clicks_go_through_the_window() {
-    let (server, observer) = (open(&[], &[("DESKGRIP_OVERLAY_TRUST", "1")]), observer());
+    let (server, observer) = (open(&[]), observer());
     let mut fixture = Fixture::open();
     let (_, shown) = look(&observer);
     let (x, y) = shown.pixel(fixture.rect("Alvo C"));
@@ -134,7 +134,7 @@ fn opening_and_moving_the_cursor_keep_the_focus_where_it_was() {
     act(&observer, "click", json!({"x": x, "y": y}));
     // Quem ainda não atendeu o clique o põe onde o ponteiro já estiver.
     fixture.settle();
-    let server = open(&[], &[]);
+    let server = open(&[]);
     act(&server, "move", json!({"x": 300, "y": 300}));
     act(&server, "type", json!({"text": "abc"}));
     fixture.wait_for("fixture: text abc");
@@ -144,7 +144,7 @@ fn opening_and_moving_the_cursor_keep_the_focus_where_it_was() {
 #[ignore = "aperta um atalho global; rode com DESKGRIP_E2E=1"]
 fn the_emergency_key_stops_and_never_resumes() {
     let combo = "ctrl+alt+shift+f9";
-    let (server, observer) = (open(&["--stop-key", combo], &[]), observer());
+    let (server, observer) = (open(&["--stop-key", combo]), observer());
     let status = server.call("status", json!({})).text;
     assert!(
         status.contains(&format!("tecla de emergência: {combo}")),
