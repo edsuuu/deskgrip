@@ -1,0 +1,20 @@
+deskgrip
+Copyright 2026 autores do deskgrip
+
+Licenciado sob a Apache License, Version 2.0 (ver LICENSE).
+
+xa11y 0.17.0, licença MIT (https://crates.io/crates/xa11y)
+  É a biblioteca que lê a árvore, envia a entrada, captura a tela e mexe nas
+  janelas. O deskgrip a usa como dependência, sem modificar.
+  O servidor MCP que ela já traz (src/mcp/tools.rs) serviu de referência para
+  nomes de argumento das ferramentas e para os limites da árvore (profundidade
+  e quantidade de nós). Nenhum trecho de código dele foi copiado.
+
+Material de terceiros neste repositório, com a licença ao lado do arquivo:
+
+  Unbounded, The Unbounded Project Authors, SIL Open Font License 1.1
+    (site/fonts/LICENSE-Unbounded.txt)
+  Geist Mono, The Geist Project Authors, SIL Open Font License 1.1
+    (site/fonts/LICENSE-GeistMono.txt)
+
+As outras dependências, com a versão exata, estão em Cargo.toml e Cargo.lock.
