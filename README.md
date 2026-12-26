@@ -130,7 +130,7 @@ claude mcp add --transport http deskgrip http://127.0.0.1:4320/mcp --header "Aut
 | | macOS | Windows | Linux X11 | Linux Wayland |
 |---|---|---|---|---|
 | Captura | ScreenCaptureKit | GDI | `GetImage` | Portal: tela inteira, um monitor, pode perguntar antes |
-| Árvore e elemento | AX | UI Automation | AT-SPI2 | AT-SPI2; retângulo confiável só no Sway |
+| Árvore e elemento | AX | UI Automation | AT-SPI2 | AT-SPI2; retângulo na tela só no Sway, e não em todo programa |
 | Mouse e teclado | CGEvent | SendInput | XTest | `uinput` |
 | Caractere fora do layout | Escreve | Escreve | Escreve, com uma tecla emprestada e devolvida | Não escreve: `unsupported`. Use `element` com `set_value` |
 | Janelas | Sim | Sim | Sim | Só no Sway |
@@ -147,16 +147,17 @@ A tabela de cima diz o que o código faz. Esta diz o que rodou de verdade, contr
 |---|---|---|---|---|
 | Ver a tela e esperar | [provada](https://github.com/edsuuu/deskgrip/actions/runs/51913383338) | [provada](https://github.com/edsuuu/deskgrip/actions/runs/51913383338) | [provada](https://github.com/edsuuu/deskgrip/actions/runs/51913383338) | não testado |
 | Mouse e teclado | [provada](https://github.com/edsuuu/deskgrip/actions/runs/51913383338) | [provada](https://github.com/edsuuu/deskgrip/actions/runs/51913383338) | [provada](https://github.com/edsuuu/deskgrip/actions/runs/51913383338) | não testado |
-| Árvore e elemento pelo nome | [provada](https://github.com/edsuuu/deskgrip/actions/runs/51913383338) | [provada](https://github.com/edsuuu/deskgrip/actions/runs/51913383338) | [provada](https://github.com/edsuuu/deskgrip/actions/runs/51913383338) | [só ler e apertar, no Sway](https://github.com/edsuuu/deskgrip/actions/runs/51991500214) |
+| Árvore e elemento pelo nome | [provada](https://github.com/edsuuu/deskgrip/actions/runs/51913383338) | [provada](https://github.com/edsuuu/deskgrip/actions/runs/51913383338) | [provada](https://github.com/edsuuu/deskgrip/actions/runs/51913383338) | [ler, apertar e o lugar dos controles, no Sway](https://github.com/edsuuu/deskgrip/actions/runs/51997534278) |
 | Janelas, aplicativos e área de transferência | [provada](https://github.com/edsuuu/deskgrip/actions/runs/51913383338) | [provada](https://github.com/edsuuu/deskgrip/actions/runs/51913383338) | [provada](https://github.com/edsuuu/deskgrip/actions/runs/51913383338) | não testado |
 | Cursor na tela e tecla de emergência | [provada](https://github.com/edsuuu/deskgrip/actions/runs/51913383338) | [provada](https://github.com/edsuuu/deskgrip/actions/runs/51913383338) | [provada](https://github.com/edsuuu/deskgrip/actions/runs/51913383338) | não há |
 
-Os três primeiros sistemas na mesma execução, do commit `4f4f7f0`, com o executável de `release`. O X11 foi o do Xvfb com o Openbox, sem compositor. No Wayland, numa sessão do Sway sem tela, rodou só um teste, sem captura, mouse nem teclado; o motivo está em [docs/decisoes.md](docs/decisoes.md).
+Os três primeiros sistemas na mesma execução, do commit `4f4f7f0`, com o executável de `release`. O X11 foi o do Xvfb com o Openbox, sem compositor. No Wayland, numa sessão do Sway sem tela, rodaram só dois testes, sem captura, mouse nem teclado; o motivo está em [docs/decisoes.md](docs/decisoes.md).
 
 ## Limites conhecidos
 
 - **Windows com escala diferente de 100% não foi testado em tela.** A conta tem teste, mas o executor roda a 100%. O mesmo vale para tela Retina e para mais de um monitor: só no simulado.
 - **No Wayland, `type` só escreve o que o layout ativo tem**, e a captura passa pelo disco: o portal grava um PNG da tela inteira na sua pasta de imagens, que é lido e apagado em seguida. Se a remoção falhar, a imagem fica lá.
+- **No Sway, nem todo programa diz onde estão os seus controles.** Programa em GTK 4, janela que desenha a própria moldura (GTK 3 com barra de título própria, Chrome fora da tela cheia) e, pela conta, janela em escala diferente de 100% vêm sem retângulo: `click` com `target` recusa em vez de clicar no lugar errado. Use `element` com `press`, ou o clique por pixel. Em outro compositor, o retângulo sai como o programa o conta, quase sempre a partir da janela.
 - **No macOS, dois servidores abertos** podem travar a captura um do outro. A chamada volta `timeout` depois de 10 s.
 - **`clipboard` só trata texto.**
 - **No Linux, só aparece em `windows` a janela que se publica na acessibilidade.** Programa sem AT-SPI não é listado, e `window` não o acha. A imagem do monitor, o clique por pixel e o teclado continuam valendo.
