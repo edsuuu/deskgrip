@@ -309,7 +309,11 @@ fn print_clicks(name: &str, response: &Response) {
         } else {
             1
         };
-        println!("fixture: click {name} {button_name} {count}");
+        let held = response
+            .ctx
+            .input(|input| modifiers(input.modifiers).join("+"));
+        let event = format!("fixture: click {name} {button_name} {count} {held}");
+        println!("{}", event.trim_end());
     }
 }
 

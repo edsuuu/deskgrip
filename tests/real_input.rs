@@ -57,6 +57,10 @@ fn clicks_with_every_button_and_count() {
         desk.fixture
             .wait_for(&format!("fixture: click {name} {button} {count}"));
     }
+    let mut args = desk.at("Alvo NO");
+    args["held"] = json!(["shift"]);
+    desk.act("click", args);
+    desk.fixture.wait_for("fixture: click Alvo NO left 1 shift");
 }
 
 #[test]
