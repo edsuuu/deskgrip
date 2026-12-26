@@ -64,6 +64,47 @@ fn says_where_each_control_is_on_the_screen() {
     }
 }
 
+/// O Sway põe as duas lado a lado, do mesmo tamanho: nada diz qual é qual.
+#[test]
+#[ignore = "pede uma sessão do Sway; rode com DESKGRIP_E2E=1"]
+fn twin_windows_have_an_unknown_place() {
+    require_a_test_machine();
+    let server = Server::real();
+    let mut fixture = Fixture::open_with_twins();
+    let press = json!({
+        "window": TITLE,
+        "target": "button[name='Segunda janela']",
+        "action": "press",
+        "screen": false
+    });
+    let press = server.call("element", press);
+    assert!(!press.failed, "{}", press.text);
+    fixture.wait_for("fixture: window 2");
+    std::thread::sleep(Duration::from_secs(1));
+
+    let list = server.call("windows", json!({"action": "list"})).text;
+    println!("{list}");
+    let twins: Vec<&str> = list.lines().filter(|line| line.contains(TITLE)).collect();
+    assert_eq!(twins.len(), 2, "{list}");
+    let mut trees = String::new();
+    for twin in twins {
+        assert!(twin.contains(" · lugar desconhecido"), "{twin}");
+        let id = twin.split(' ').next();
+        let screen = server.call("screen", json!({"window": id})).text;
+        println!("{screen}");
+        assert!(
+            screen.starts_with("unsupported: não pude determinar o lugar da janela"),
+            "{screen}"
+        );
+        trees.push_str(&server.call("tree", json!({"window": id})).text);
+    }
+    println!("{trees}");
+    assert!(
+        trees.contains("button \"Somar\" lugar desconhecido"),
+        "{trees}"
+    );
+}
+
 fn check_places(server: &Server) {
     let tree = server.call("tree", json!({"window": TITLE})).text;
     println!("{tree}");

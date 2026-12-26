@@ -19,6 +19,8 @@ const BUTTONS: [(PointerButton, &str); 3] = [
     (PointerButton::Middle, "middle"),
 ];
 
+const TITLE: &str = "deskgrip Fixture";
+
 fn main() -> eframe::Result {
     let capture_scale = RealDesktop::new()
         .monitors()
@@ -34,7 +36,7 @@ fn main() -> eframe::Result {
         ..Default::default()
     };
     eframe::run_native(
-        "deskgrip Fixture",
+        TITLE,
         options,
         Box::new(move |creation| {
             creation.egui_ctx.set_theme(egui::Theme::Light);
@@ -216,8 +218,9 @@ impl Fixture {
         if !self.second_window {
             return;
         }
+        let has_same_title = std::env::var_os("FIXTURE_TWINS").is_some();
         let builder = ViewportBuilder::default()
-            .with_title("Fixture 2")
+            .with_title(if has_same_title { TITLE } else { "Fixture 2" })
             .with_inner_size([300.0, 200.0])
             .with_position([760.0, 120.0]);
         let is_closed =
