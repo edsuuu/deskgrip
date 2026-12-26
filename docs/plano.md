@@ -371,5 +371,5 @@ Se não houver permissão neste Mac nem repositório publicado, a tarefa entrega
 ## Pendências do dono
 
 1. **Liberar Gravação de Tela** para o programa que roda os agentes e deixar a tela desbloqueada enquanto as suítes `real_*` e a gravação rodam. Sem isso, nada com janela é provado neste Mac. Se o `doctor` também falhar no executor do GitHub, é a única prova possível no macOS.
-2. **Publicar o repositório** (`programa/bin/publicar`), e publicar de novo depois de cada rodada de correção da tarefa 9 (até três por sistema). O CI é a única prova no Windows e no Linux, e a fonte do print e do vídeo se o item 1 não acontecer.
+2. **Publicar o repositório: feito.** O CI passa nos três sistemas ([51925668679](https://github.com/edsuuu/deskgrip/actions/runs/51925668679)) e a página está no ar.
 3. **Assinatura** dos executáveis (macOS e Windows) e distribuição em registro: fora da v1, dependem de conta e certificado.

@@ -37,7 +37,7 @@ Depois dela, a revisão mudou o número da vista em `src/dispatch.rs`. A execuç
 | 23 | O que cada sistema permite | Passou | Leitura: a tabela do README só diz "provada" onde o job desta execução é verde |
 | 24 | Não deixa sobra | Passou | O passo "Nenhum processo sobrou" é verde nos três, depois da suíte, do Inspector e da gravação |
 | 25 | Tempo | Passou | Ver abaixo |
-| 26 | Página e repositório | Passou; a publicação não foi testada | `node qa/site.mjs` na execução [51921067323](https://github.com/edsuuu/deskgrip/actions/runs/51921067323): verde em Chromium, Firefox e WebKit, nas seis larguras, claro e escuro, sem JavaScript e com movimento reduzido. Fotos em `docs/evidencias/design/`. Licença, `NOTICE`, guia de contribuição, conduta, segurança e modelos de issue e de PR estão no repositório. `pages.yml` só foi validado como YAML |
+| 26 | Página e repositório | Passou | `node qa/site.mjs` na execução [51921067323](https://github.com/edsuuu/deskgrip/actions/runs/51921067323): verde em Chromium, Firefox e WebKit, nas seis larguras, claro e escuro, sem JavaScript e com movimento reduzido. Fotos em `docs/evidencias/design/`. Licença, `NOTICE`, guia de contribuição, conduta, segurança e modelos de issue e de PR estão no repositório. `pages.yml` publicou a página na execução [51925668641](https://github.com/edsuuu/deskgrip/actions/runs/51925668641); <https://edsuuu.github.io/deskgrip/> responde 200 com o mesmo HTML da `main` |
 
 ## Tempo
 
@@ -59,7 +59,7 @@ Fora da tabela, o clique que abre a segunda janela, que pede 1000 ms de espera e
 - Tela bloqueada, pedido de senha e permissão negada de verdade.
 - Recuperação de um servidor encerrado à força no meio de um arrasto: o botão pode ficar preso.
 - `claude mcp add` seguido de uma conversa de verdade no Claude Code: o registro foi aceito, a conexão não foi conferida por ele.
-- A publicação da página: `pages.yml` só roda na `main` e nunca rodou.
+- A página aberta num navegador pelo endereço público: os testes abrem os arquivos do repositório.
 
 ## O que depende do dono
 

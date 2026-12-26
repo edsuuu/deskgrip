@@ -1,5 +1,7 @@
 # Decisões
 
+> **Nota de 26/12/2026.** Cada entrada vale para a data dela. O que elas dizem não ter rodado por falta de publicação já rodou: a suíte real em macOS, Windows e Ubuntu com X11 ([51925668679](https://github.com/edsuuu/deskgrip/actions/runs/51925668679)) e a publicação da página ([51925668641](https://github.com/edsuuu/deskgrip/actions/runs/51925668641)). Wayland segue não testado. O estado atual está em [validacao.md](validacao.md).
+
 Registro curto do que foi decidido sem parar para pedir aprovação. O motivo completo de cada decisão técnica está em `docs/arquitetura.md`, seção "Decisões".
 
 ## 23/12/2026, planejamento
