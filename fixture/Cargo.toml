@@ -1,0 +1,13 @@
+[package]
+name = "fixture"
+description = "Janela de teste do deskgrip; não é distribuída"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+deskgrip = { path = "..", default-features = false }
+eframe = { version = "=0.38.1", default-features = false, features = ["accesskit", "default_fonts", "wayland", "wgpu", "x11"] }
+egui = { version = "=0.38.1", default-features = false, features = ["default_fonts"] }
