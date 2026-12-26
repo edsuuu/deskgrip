@@ -80,7 +80,7 @@ jobs:
             target
           key: real-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
       - run: cargo build -p fixture --locked
-      - run: cargo test -p deskgrip --test 'real_*' --locked -- --ignored --test-threads=1 --nocapture
+      - run: cargo test -p deskgrip --test 'real_*' --locked --no-fail-fast -- --ignored --test-threads=1 --nocapture
 
   real:
     name: real (${{ matrix.os }})
@@ -109,7 +109,7 @@ jobs:
       - run: cargo build -p fixture --locked
       - run: cargo test -p deskgrip --test 'real_*' --locked --no-run
       - if: runner.os == 'Windows'
-        run: cargo test -p deskgrip --test 'real_*' --locked -- --ignored --test-threads=1 --nocapture
+        run: cargo test -p deskgrip --test 'real_*' --locked --no-fail-fast -- --ignored --test-threads=1 --nocapture
       - if: runner.os == 'Linux'
         run: |
           cat > session.sh <<'EOF'
@@ -122,6 +122,6 @@ jobs:
           dbus-send --session --print-reply --dest=org.a11y.Bus /org/a11y/bus \
             org.freedesktop.DBus.Properties.Set \
             string:org.a11y.Status string:IsEnabled variant:boolean:true
-          cargo test -p deskgrip --test 'real_*' --locked -- --ignored --test-threads=1 --nocapture
+          cargo test -p deskgrip --test 'real_*' --locked --no-fail-fast -- --ignored --test-threads=1 --nocapture
           EOF
           xvfb-run -a -s '-screen 0 1280x800x24' dbus-run-session -- bash session.sh
