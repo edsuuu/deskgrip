@@ -20,10 +20,43 @@ pub fn prepare() {
 
     // SAFETY: só recebe uma constante. Falha se já estiver definido, e aí nada muda.
     let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
+    // A automação do Windows falha se for aberta pela primeira vez em duas threads ao
+    // mesmo tempo, e a janela do cursor também a abre. Aqui ainda não há janela. Noutra
+    // thread porque a principal é do laço de janelas, que pede outro modo do COM. Se
+    // falhar, a primeira `tree` tenta de novo e diz o erro.
+    let _ = std::thread::spawn(|| xa11y::provider().is_ok()).join();
 }
 
 #[cfg(not(windows))]
 pub fn prepare() {}
+
+/// Cada monitor sem a barra de menus e o Dock, com o topo em zero como no resto do
+/// desktop. Vazio fora da thread principal, que é a única que pode perguntar.
+/// ponytail: lido ao abrir; mudar o Dock ou o monitor pede abrir o servidor de novo.
+#[cfg(target_os = "macos")]
+pub fn free_areas() -> Vec<Rect> {
+    let Some(main) = objc2::MainThreadMarker::new() else {
+        return Vec::new();
+    };
+    let screens = objc2_app_kit::NSScreen::screens(main);
+    let Some(first) = screens.firstObject() else {
+        return Vec::new();
+    };
+    // O AppKit conta de baixo para cima, a partir do pé do monitor principal.
+    let height = first.frame().size.height;
+    screens
+        .iter()
+        .map(|screen| {
+            let free = screen.visibleFrame();
+            Rect::new(
+                free.origin.x,
+                height - free.origin.y - free.size.height,
+                free.size.width,
+                free.size.height,
+            )
+        })
+        .collect()
+}
 
 /// O principal primeiro, com o número que `screen` recebe em `monitor`.
 pub fn list(desktop: &mut RealDesktop) -> Result<Vec<Monitor>, Error> {

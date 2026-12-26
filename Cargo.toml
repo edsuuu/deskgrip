@@ -40,7 +40,8 @@ egui = { version = "=0.38.1", default-features = false, optional = true }
 global-hotkey = { version = "=0.11.0", optional = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["libc", "NSRunningApplication"] }
+objc2 = { version = "=0.6.5", default-features = false }
+objc2-app-kit = { version = "=0.3.2", default-features = false, features = ["libc", "NSRunningApplication", "NSScreen"] }
 objc2-core-foundation = "=0.3.2"
 objc2-core-graphics = "=0.3.2"
 # Só para o laço do cursor não pôr ícone no Dock nem tirar o foco de ninguém.

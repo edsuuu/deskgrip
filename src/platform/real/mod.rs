@@ -39,12 +39,20 @@ pub struct RealDesktop {
     /// Onde cada janela estava antes de `maximize`, que no macOS é nosso.
     #[cfg(target_os = "macos")]
     before_maximize: std::collections::HashMap<String, Rect>,
+    /// Cada monitor sem a barra de menus e o Dock, que o sistema não deixa a janela
+    /// cobrir.
+    #[cfg(target_os = "macos")]
+    free_areas: Vec<Rect>,
 }
 
 impl RealDesktop {
     pub fn new() -> Self {
         monitors::prepare();
-        Self::default()
+        Self {
+            #[cfg(target_os = "macos")]
+            free_areas: monitors::free_areas(),
+            ..Self::default()
+        }
     }
 }
 
